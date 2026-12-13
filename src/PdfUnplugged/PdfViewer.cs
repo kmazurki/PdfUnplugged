@@ -185,7 +185,7 @@ public sealed class PdfViewer : Grid
         else Relayout();
     }
 
-    void ScrollTo(Vector o)
+    internal void ScrollTo(Vector o)
     {
         double maxX = Math.Max(0, _extent.Width - Viewport.Width), maxY = Math.Max(0, _extent.Height - Viewport.Height);
         _offset = new Vector(Math.Clamp(o.X, 0, maxX), Math.Clamp(o.Y, 0, maxY));
@@ -348,26 +348,25 @@ public sealed class PdfViewer : Grid
         var full = new PixelRect(0, 0, fullW, fullH);
         var wanted = partial ? Expand(visible, full) : full;
 
-        CacheEntry? exact = null, stale = null;
-        foreach (var c in _cache)
-        {
-            if (c.Page != page) continue;
-            if (Math.Abs(c.Scale - pxPerPt) < 1e-6 && c.Region.Contains(visible)) { exact = c; break; }
-            if (stale == null || Math.Abs(c.Scale - pxPerPt) < Math.Abs(stale.Scale - pxPerPt)) stale = c;
-        }
-        if (exact != null) { _cache.Remove(exact); _cache.Add(exact); } // LRU touch
+        var entries = _cache.Where(c => c.Page == page).ToList();
+        var plan = TileLayout.Pick(
+            entries.Select(c => new Tile(c.Scale, c.Region.X, c.Region.Y, c.Region.Width, c.Region.Height)).ToList(),
+            pxPerPt, new PxRect(visible.X, visible.Y, visible.Width, visible.Height));
+        if (!plan.NeedsRender) { var hit = entries[plan.Draw[0]]; _cache.Remove(hit); _cache.Add(hit); } // LRU touch
 
-        var draw = exact ?? stale;
-        if (draw != null) draw.LastDrawn = _frame;
-        if (draw != null)
-        {
-            // Bitmap region → DIPs on screen (stale bitmaps are stretched until the sharp one arrives).
-            double k = screen.Width / (ps.Width * draw.Scale);
-            var dest = new Rect(screen.X + draw.Region.X * k, screen.Y + draw.Region.Y * k, draw.Region.Width * k, draw.Region.Height * k);
-            using (ctx.PushClip(screen))
-                ctx.DrawImage(draw.Bitmap, new Rect(0, 0, draw.Region.Width, draw.Region.Height), dest);
-        }
-        if (exact == null) Request(page, pxPerPt, wanted);
+        double renderScaling = RenderScale;
+        using (ctx.PushClip(screen))
+            foreach (int d in plan.Draw)
+            {
+                var c = entries[d];
+                c.LastDrawn = _frame;
+                // Sharp tiles sit on whole device pixels; others are stretched until the sharp one arrives.
+                var r = TileLayout.Place(new Tile(c.Scale, c.Region.X, c.Region.Y, c.Region.Width, c.Region.Height),
+                    pxPerPt, screen.X, screen.Y, screen.Width, ps.Width, renderScaling);
+                ctx.DrawImage(c.Bitmap, new Rect(0, 0, c.Region.Width, c.Region.Height), new Rect(r.X, r.Y, r.Width, r.Height));
+            }
+        bool exact = !plan.NeedsRender;
+        if (!exact) Request(page, pxPerPt, wanted);
     }
 
     static PixelRect Expand(PixelRect v, PixelRect bounds)

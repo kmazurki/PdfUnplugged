@@ -276,6 +276,11 @@ sealed class MainWindow : Window
             case "page": _view.GoToPage(int.Parse(arg) - 1); break;
             case "find": _find.OpenBar(); await Task.Delay(300); _find.SetQuery(arg); break;
             case "next": _find.Step(+1); break;
+            case "scroll": // scroll:x/y in DIPs from the top-left; renders settle before the next step
+                var xy = arg.Split('/');
+                _view.ScrollTo(new Vector(double.Parse(xy[0], System.Globalization.CultureInfo.InvariantCulture), double.Parse(xy[1], System.Globalization.CultureInfo.InvariantCulture)));
+                await Task.Delay(700);
+                break;
             case "password": _snapshotPassword = arg; break;
             case "open": OpenFile(arg); await Task.Delay(800); break;
             case "about": _ = ShowAbout(); await Task.Delay(800); return null; // captured as the topmost owned window
