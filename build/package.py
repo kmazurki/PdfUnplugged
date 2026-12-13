@@ -13,7 +13,19 @@ import base64, hashlib, io, os, shutil, tempfile, struct, subprocess, sys, tarfi
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 APP = "PDF Unplugged"
 EXE = "PdfUnplugged"
-VERSION = "1.1.0"
+CSPROJ = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "src", "PdfUnplugged", "PdfUnplugged.csproj")
+
+
+def read_version(csproj=CSPROJ):
+    """The app version: <Version> in PdfUnplugged.csproj is the only place it is written (build/bump.py changes it)."""
+    import re
+    m = re.search(r"<Version>\s*(\d+\.\d+\.\d+)\s*</Version>", open(csproj, encoding="utf-8").read())
+    if not m:
+        sys.exit(f"no <Version>x.y.z</Version> in {csproj}")
+    return m.group(1)
+
+
+VERSION = read_version()
 MAC_MIN = (12, 0)
 MAC_PDFIUM = "151.0.7920"
 # SHA-512 of that .nupkg, as published in nuget.org's catalog (packageHash, base64). Bump both together.

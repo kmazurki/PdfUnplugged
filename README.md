@@ -43,7 +43,14 @@ dotnet test tests/PdfUnplugged.Tests
 python build/package.py        # all packages into dist/ (the Windows installer needs Inno Setup 6)
 ```
 
-Releases are built by GitHub Actions from a version tag (see [release.yml](.github/workflows/release.yml)).
+The version lives in one place, `<Version>` in `src/PdfUnplugged/PdfUnplugged.csproj`, and follows
+[semantic versioning](https://semver.org): patch for fixes, minor for new features, major when something
+users rely on changes. To release:
+
+```
+python build/bump.py minor           # or patch / major: sets the version, commits, tags with your notes
+git push origin main v1.2.0          # GitHub Actions builds, signs and publishes the release
+```
 
 ## Licence
 

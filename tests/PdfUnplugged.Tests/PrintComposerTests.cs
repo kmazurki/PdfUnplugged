@@ -155,7 +155,7 @@ public class PrintComposerTests
         using var ras = PdfDoc.Open(path);
         Assert.Equal(5, ras.PageCount);
         Assert.Empty(ras.PageText(0)); // image only
-        Assert.True(ras.Render(2, 595, 842).Pixels.Any(b => b < 100)); // page 3 has its text drawn
+        Assert.Contains(ras.Render(2, 595, 842).Pixels, b => b < 100); // page 3 has its text drawn
     }
 
     [Theory]
