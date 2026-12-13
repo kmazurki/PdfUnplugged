@@ -261,6 +261,9 @@ sealed class MainWindow : Window
     Task ShowAbout() => Ui.Message(this,
         $"{App.ProductName} {typeof(App).Assembly.GetName().Version?.ToString(3)}\n\n{App.Tagline}\n\n" +
         "A PDF reader that reads PDFs. It doesn't summarise, chat, suggest, sync, or phone home.\n\n" +
+        $"By {App.Author}, and written, proudly and in full, by an AI (Claude, by Anthropic).\n" +
+        "Yes, we noticed the irony. The AI wrote every line of it so it would never have to read your documents. " +
+        "There is no AI in here: it went home after work.\n\n" +
         "PDF rendering by PDFium (BSD-3-Clause, © The PDFium Authors). UI by Avalonia (MIT).",
         "About " + App.ProductName);
 
@@ -275,6 +278,7 @@ sealed class MainWindow : Window
             case "next": _find.Step(+1); break;
             case "password": _snapshotPassword = arg; break;
             case "open": OpenFile(arg); await Task.Delay(800); break;
+            case "about": _ = ShowAbout(); await Task.Delay(800); return null; // captured as the topmost owned window
             case "print":
                 if (_doc == null) return null;
                 var dlg = new PrintWindow(_doc, _view.CurrentPage);

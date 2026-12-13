@@ -12,6 +12,7 @@ sealed class App : Application
 {
     public const string ProductName = "PDF Unplugged";
     public const string Tagline = "No AI. No cloud. No bloat. Just pages.";
+    public const string Author = "Krzysztof Mazurkiewicz";
     public static string? StartupFile;
     public static AppSettings Settings { get; } = AppSettings.Load();
 
