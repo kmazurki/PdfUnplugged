@@ -691,6 +691,7 @@ sealed class PrintWindow : Window
             case "sheet": _previewIndex = int.Parse(v) - 1; break;
             case "printer": _printer.SelectedItem = v; await PrinterChanged(); break;
             case "landscape": _oLandscape.IsChecked = true; break;
+            case "help": _ = Ui.Message(this, HelpText, "Print Help"); break;
             case "go": await DoPrint(); return;
         }
         Rebuild();

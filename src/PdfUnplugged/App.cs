@@ -18,6 +18,11 @@ sealed class App : Application
     public override void Initialize()
     {
         Styles.Add(new FluentTheme());
+        // Fluent left-aligns button text; dialogs look wrong with a wide OK button.
+        Styles.Add(new Style(x => x.Is<Button>())
+        {
+            Setters = { new Setter(Button.HorizontalContentAlignmentProperty, Avalonia.Layout.HorizontalAlignment.Center) },
+        });
         RequestedThemeVariant = ThemeVariant.Light;
         Name = ProductName;
     }

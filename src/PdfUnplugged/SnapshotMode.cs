@@ -26,9 +26,12 @@ static class SnapshotMode
             if (w != null) shot = w;
             await Task.Delay(1200);
         }
-        Save(shot, target);
+        Save(Topmost(shot), target);
         Dispatcher.UIThread.Post(() => Environment.Exit(0));
     }
+
+    /// <summary>The newest dialog open on top of w (e.g. a message box), or w itself.</summary>
+    static Window Topmost(Window w) => w.OwnedWindows.Count > 0 ? Topmost(w.OwnedWindows[^1]) : w;
 
     static void Save(Window w, string path)
     {
