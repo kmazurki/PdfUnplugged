@@ -10,7 +10,15 @@ cp -r "$SRC"/. "$DEST"/
 chmod +x "$DEST/PdfUnplugged"
 ln -sf "$DEST/PdfUnplugged" "$HOME/.local/bin/pdf-unplugged"
 cp "$SRC/pdf-unplugged.png" "$HOME/.local/share/icons/hicolor/256x256/apps/pdf-unplugged.png"
-sed "s|@EXEC@|$DEST/PdfUnplugged|" "$SRC/pdf-unplugged.desktop" > "$HOME/.local/share/applications/pdf-unplugged.desktop"
+# Exec= quoting per the Desktop Entry spec, so any path works (spaces, quotes, $, backslashes, %):
+# inside "...", escape \ " ` $ with a backslash, then double every backslash (string escaping), and % becomes %%.
+EXEC_PATH=$(printf '%s' "$DEST/PdfUnplugged" | sed -e 's/\\/\\\\\\\\/g' -e 's/["`$]/\\\\&/g' -e 's/%/%%/g')
+while IFS= read -r line || [ -n "$line" ]; do
+  case $line in
+    Exec=*) printf 'Exec="%s" %%f\n' "$EXEC_PATH" ;;
+    *) printf '%s\n' "$line" ;;
+  esac
+done < "$SRC/pdf-unplugged.desktop" > "$HOME/.local/share/applications/pdf-unplugged.desktop"
 command -v update-desktop-database >/dev/null && update-desktop-database "$HOME/.local/share/applications" || true
 if [ "$1" = "--default" ]; then xdg-mime default pdf-unplugged.desktop application/pdf; fi
 echo "Installed. Start it from the menu or run: pdf-unplugged file.pdf"
