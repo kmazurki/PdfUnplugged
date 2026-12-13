@@ -127,9 +127,13 @@ public sealed class PdfViewer : Grid
         var a = anchor ?? new Point(Viewport.Width / 2, Viewport.Height / 2);
         var (page, pt) = ViewToPage(a);
         int target = _current;
+        // At the very top (a freshly opened document, or the user scrolled there), fitting and the
+        // zoom buttons keep the top in view; only a zoom at the mouse pointer moves around that point.
+        bool stayAtTop = anchor == null && _offset.Y <= 0.5;
         _zoom = zoom;
         Relayout();
-        if (keepPageTop) ScrollToPageTop(target);
+        if (stayAtTop) ScrollTo(new Vector(_offset.X, 0));
+        else if (keepPageTop) ScrollToPageTop(target);
         else if (page >= 0)
         {
             var r = _pages[page];
