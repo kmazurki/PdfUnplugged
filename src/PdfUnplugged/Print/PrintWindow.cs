@@ -28,6 +28,8 @@ sealed class PrintWindow : Window
     IReadOnlyList<Sheet> _sheets = Array.Empty<Sheet>();
     int _previewIndex;
     int _previewGen;
+    bool? _lastLandscape;            // sheet orientation the flip edge was last defaulted for
+    Control? _flipMarker;
     bool _loading = true;
 
     // ---- controls ----
@@ -93,6 +95,7 @@ sealed class PrintWindow : Window
     readonly TextBlock _docSize = new() { HorizontalAlignment = HorizontalAlignment.Left };
     readonly TextBlock _paperSize = new() { HorizontalAlignment = HorizontalAlignment.Center, FontSize = 15 };
     readonly Avalonia.Controls.Image _preview = new() { Stretch = Stretch.Uniform };
+    readonly Grid _previewHost = new() { Height = 400, ClipToBounds = false };
     readonly Border _previewPaper = new() { Background = Brushes.White, BorderBrush = Brushes.Black, BorderThickness = new Thickness(2), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
     readonly Slider _slider = new() { Minimum = 1, Maximum = 1, IsSnapToTickEnabled = true, TickFrequency = 1, Width = 200 };
     readonly TextBlock _sheetLabel = new() { HorizontalAlignment = HorizontalAlignment.Center };
@@ -225,7 +228,8 @@ sealed class PrintWindow : Window
         _previewPaper.Child = _preview;
         var prev = Ui.IconButton(Ui.Glyph.Left, "Previous sheet", () => StepPreview(-1));
         var next = Ui.IconButton(Ui.Glyph.Right, "Next sheet", () => StepPreview(+1));
-        var previewHost = new Grid { Height = 400, Children = { _previewPaper } };
+        var previewHost = _previewHost;
+        previewHost.Children.Add(_previewPaper);
         var right = new Border
         {
             BorderBrush = new SolidColorBrush(AvColor.FromRgb(0xC8, 0xC8, 0xC8)), BorderThickness = new Thickness(1),
@@ -631,6 +635,21 @@ sealed class PrintWindow : Window
             }
         }
 
+        // Landscape sheets turn on the short edge, portrait on the long edge: set that whenever the orientation
+        // changes (explicitly or because of the pages), keeping any manual choice until it changes again.
+        bool landscape = _sheets.Count > 0 && _sheets.Count(x => x.Landscape) * 2 > _sheets.Count;
+        if (landscape != _lastLandscape)
+        {
+            _lastLandscape = landscape;
+            if (_o.Mode != SizingMode.Booklet && _duplex.IsChecked == true)
+            {
+                _loading = true;
+                (DuplexRules.DefaultEdge(landscape) == DuplexMode.ShortEdge ? _shortEdge : _longEdge).IsChecked = true;
+                _loading = false;
+                _o.Duplex = DuplexRules.DefaultEdge(landscape);
+            }
+        }
+
         _scaleLine.Text = SheetLayout.ScaleText(_sheets) is { } scale ? $"Pages print at {scale} of their original size." : "";
 
         var ps = _doc.PageSize(Math.Clamp(_o.CurrentPage, 0, _doc.PageCount - 1));
@@ -665,11 +684,12 @@ sealed class PrintWindow : Window
         if (_sheets.Count == 0) { _preview.Source = null; return; }
 
         var sheet = _sheets[_previewIndex];
-        const double boxW = 340, boxH = 396;
+        const double boxW = 300, boxH = 350; // room around the paper for the flip marker
         double k = Math.Min(boxW / sheet.Size.Width, boxH / sheet.Size.Height);
         double w = sheet.Size.Width * k, h = sheet.Size.Height * k;
         _previewPaper.Width = w + 4;
         _previewPaper.Height = h + 4;
+        ShowFlipMarker(DuplexRules.FlipSideOf(sheet.Landscape, _o.Duplex), w + 4, h + 4);
 
         double scale = RenderScaling;
         int pw = Math.Max(1, (int)(w * scale)), ph = Math.Max(1, (int)(h * scale));
@@ -687,6 +707,54 @@ sealed class PrintWindow : Window
         _preview.Width = w;
         _preview.Height = h;
         old?.Dispose();
+    }
+
+    /// <summary>A dotted "flip goes here" line beside the preview paper, on the edge the sheet turns over.</summary>
+    void ShowFlipMarker(FlipSide side, double paperW, double paperH)
+    {
+        if (_flipMarker != null) _previewHost.Children.Remove(_flipMarker);
+        _flipMarker = null;
+        if (side == FlipSide.None) return;
+
+        var ink = new SolidColorBrush(AvColor.FromRgb(0x60, 0x60, 0x60));
+        Control Dots() => new Border
+        {
+            ClipToBounds = true, VerticalAlignment = VerticalAlignment.Center,
+            Child = new Avalonia.Controls.Shapes.Line
+            {
+                StartPoint = new Point(0, 1), EndPoint = new Point(2000, 1), Stroke = ink, StrokeThickness = 1.5,
+                StrokeDashArray = new Avalonia.Collections.AvaloniaList<double> { 2, 2 },
+            },
+        };
+        var row = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto,*") };
+        var label = new TextBlock { Text = "flip goes here", FontSize = 11, Foreground = ink, Margin = new Thickness(6, 0) };
+        Grid.SetColumn(label, 1);
+        var right = Dots();
+        Grid.SetColumn(right, 2);
+        row.Children.Add(Dots());
+        row.Children.Add(label);
+        row.Children.Add(right);
+        ToolTip.SetTip(row, "Two-sided: the sheet turns over along this edge.");
+
+        if (side == FlipSide.Top)
+        {
+            row.Width = paperW;
+            row.HorizontalAlignment = HorizontalAlignment.Center;
+            row.VerticalAlignment = VerticalAlignment.Center;
+            row.Margin = new Thickness(0, 0, 0, paperH + 26); // centred, then lifted to just above the paper
+            _flipMarker = row;
+        }
+        else
+        {
+            row.Width = paperH;
+            _flipMarker = new LayoutTransformControl
+            {
+                LayoutTransform = new RotateTransform(-90), Child = row,
+                HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
+                Margin = new Thickness(0, 0, paperW + 26, 0), // just left of the paper
+            };
+        }
+        _previewHost.Children.Add(_flipMarker);
     }
 
     // ================================================================== printing
@@ -762,6 +830,7 @@ sealed class PrintWindow : Window
             case "sheet": _previewIndex = int.Parse(v) - 1; break;
             case "printer": _printer.SelectedItem = v; await PrinterChanged(force: true); break;
             case "landscape": _oLandscape.IsChecked = true; break;
+            case "edge": (v == "short" ? _shortEdge : _longEdge).IsChecked = true; break;
             case "help": _ = Ui.Message(this, HelpText, "Print Help"); break;
             case "fit": _fit.IsChecked = true; break;
             case "paper": _mediaType.SelectedItem = v; break;
