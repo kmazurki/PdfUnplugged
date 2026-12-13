@@ -22,7 +22,7 @@ public sealed class PdfViewer : Grid
     public const double MinZoom = 0.1, MaxZoom = 8;
     const double Gap = 12;                       // DIPs between pages and around the edges
     const long MaxFullPagePixels = 16_000_000;   // above this only the visible part of a page is rendered
-    const int CacheLimit = 24;
+    const long CacheBytes = 256L << 20;          // rendered page images kept in memory
     static readonly double[] ZoomSteps = { 0.1, 0.25, 0.33, 0.5, 0.67, 0.75, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2, 2.5, 3, 4, 5, 6, 8 };
 
     readonly Surface _surface;
@@ -40,7 +40,11 @@ public sealed class PdfViewer : Grid
     int _activeHit = -1;
     bool _syncingBars;
 
-    sealed record CacheEntry(int Page, double Scale, PixelRect Region, Bitmap Bitmap); // Region in page pixels at Scale
+    sealed record CacheEntry(int Page, double Scale, PixelRect Region, Bitmap Bitmap) // Region in page pixels at Scale
+    {
+        public long LastDrawn { get; set; } // paint frame that last used it
+    }
+    long _frame;
     readonly List<CacheEntry> _cache = new();
     readonly ConcurrentDictionary<int, (double Scale, PixelRect Region)> _pending = new();
     readonly BlockingCollection<(int Page, double Scale, PixelRect Region, int Gen)> _queue = new();
@@ -314,6 +318,7 @@ public sealed class PdfViewer : Grid
             return;
         }
 
+        _frame++;
         double scale = RenderScale, s = DipPerPt;
         var view = new Rect(new Point(_offset.X, _offset.Y), Viewport);
         for (int i = 0; i < _pages.Length; i++)
@@ -353,6 +358,7 @@ public sealed class PdfViewer : Grid
         if (exact != null) { _cache.Remove(exact); _cache.Add(exact); } // LRU touch
 
         var draw = exact ?? stale;
+        if (draw != null) draw.LastDrawn = _frame;
         if (draw != null)
         {
             // Bitmap region → DIPs on screen (stale bitmaps are stretched until the sharp one arrives).
@@ -418,11 +424,15 @@ public sealed class PdfViewer : Grid
                     _pending.TryRemove(new KeyValuePair<int, (double, PixelRect)>(job.Page, want));
                     if (gen != _generation) { bmp.Dispose(); return; }
                     _cache.Add(new CacheEntry(job.Page, job.Scale, region, bmp));
-                    while (_cache.Count > CacheLimit)
+                    // Stay under the memory budget; images on screen now (and the new one) are kept.
+                    var entries = _cache.Select((c, i) => new CacheBudget.Entry(
+                        CacheBudget.Bytes(c.Bitmap.PixelSize.Width, c.Bitmap.PixelSize.Height),
+                        Math.Abs(c.Scale - job.Scale) > 1e-6,
+                        c.LastDrawn == _frame || i == _cache.Count - 1)).ToList();
+                    foreach (int i in CacheBudget.Victims(entries, CacheBytes).Reverse())
                     {
-                        var victim = _cache.FirstOrDefault(c => Math.Abs(c.Scale - job.Scale) > 1e-6) ?? _cache[0];
-                        _cache.Remove(victim);
-                        victim.Bitmap.Dispose();
+                        _cache[i].Bitmap.Dispose();
+                        _cache.RemoveAt(i);
                     }
                     _surface.InvalidateVisual();
                 });
