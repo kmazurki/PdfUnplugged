@@ -232,7 +232,7 @@ sealed class MainWindow : Window
         _doc = doc;
         _find.Reset();
         _view.Document = doc;
-        _view.FitWidth();
+        _view.SetZoom(1.0); // every document opens at actual size (100%), top of page 1
         old?.Dispose();
         App.Settings.LastFolder = Path.GetDirectoryName(path);
         Title = $"{Path.GetFileName(path)} — {App.ProductName}";

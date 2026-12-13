@@ -31,7 +31,7 @@ public sealed class PdfViewer : Grid
 
     PdfDoc? _doc;
     double _zoom = 1;
-    ZoomMode _mode = ZoomMode.FitWidth;
+    ZoomMode _mode = ZoomMode.Custom;
     Rect[] _pages = Array.Empty<Rect>();   // DIPs, content coordinates
     Size _extent;
     Vector _offset;
