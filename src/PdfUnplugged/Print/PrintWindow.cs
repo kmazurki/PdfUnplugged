@@ -193,7 +193,7 @@ sealed class PrintWindow : Window
         _mediaRow.Margin = new Thickness(0);
         ToolTip.SetTip(_mediaType, "The kind of paper loaded (plain, coated, heavy…), as your printer's driver names it.");
 
-        // ---- settings column (right)
+        // ---- settings column (left)
         var printer = Group("Printer", V(8,
             _printer,
             new WrapPanel { ItemSpacing = 8, LineSpacing = 6, Children = { _props, pageSetup, _advanced } },
@@ -217,11 +217,11 @@ sealed class PrintWindow : Window
         var settings = new ScrollViewer
         {
             HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
-            Padding = new Thickness(0, 0, 14, 0),
+            Padding = new Thickness(0, 0, 14, 0), // keeps the scroll bar off the controls
             Content = V(0, printer, pages, layout, duplex, orient),
         };
 
-        // ---- preview column (left)
+        // ---- preview column (right)
         _previewPaper.Child = _preview;
         var prev = Ui.IconButton(Ui.Glyph.Left, "Previous sheet", () => StepPreview(-1));
         var next = Ui.IconButton(Ui.Glyph.Right, "Next sheet", () => StepPreview(+1));
@@ -256,8 +256,8 @@ sealed class PrintWindow : Window
             },
         };
 
-        var body = new Grid { ColumnDefinitions = new ColumnDefinitions("400,18,*") };
-        Grid.SetColumn(settings, 2);
+        var body = new Grid { ColumnDefinitions = new ColumnDefinitions("*,18,400") };
+        Grid.SetColumn(preview, 2);
         body.Children.Add(preview);
         body.Children.Add(settings);
 
