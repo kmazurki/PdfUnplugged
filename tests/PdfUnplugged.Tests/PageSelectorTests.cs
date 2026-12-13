@@ -1,0 +1,60 @@
+using PdfUnplugged.Core.Printing;
+using Xunit;
+
+namespace PdfUnplugged.Tests;
+
+public class PageSelectorTests
+{
+    static PrintOptions Range(string text) => new() { Scope = PageScope.Range, RangeText = text };
+
+    [Fact]
+    public void Range_ListAndSpan()
+        => Assert.Equal(new[] { 0, 1, 2, 6 }, PageSelector.Select(Range("1-3, 7"), 10));
+
+    [Fact]
+    public void Range_Descending()
+        => Assert.Equal(new[] { 2, 1, 0 }, PageSelector.Select(Range("3-1"), 10));
+
+    [Fact]
+    public void Range_OpenEnded()
+        => Assert.Equal(new[] { 4, 5, 6, 7, 8, 9 }, PageSelector.Select(Range("5-"), 10));
+
+    [Fact]
+    public void Range_OpenStart()
+        => Assert.Equal(new[] { 0, 1 }, PageSelector.Select(Range("-2"), 10));
+
+    [Fact]
+    public void Range_OverEndIsClamped()
+        => Assert.Equal(new[] { 7, 8, 9 }, PageSelector.Select(Range("8-15"), 10));
+
+    [Fact]
+    public void Range_OutOfBoundsOnly_IsEmptyAndInvalid()
+    {
+        Assert.False(PageSelector.TryParse("0,99,,", 10, out var pages));
+        Assert.Empty(pages);
+        Assert.Empty(PageSelector.Select(Range("0,99,,"), 10));
+    }
+
+    [Fact]
+    public void Range_Garbage_IsInvalid()
+        => Assert.False(PageSelector.TryParse("1-3, abc", 10, out _));
+
+    [Fact]
+    public void Odd_OnAll()
+        => Assert.Equal(new[] { 0, 2, 4, 6, 8 },
+            PageSelector.Select(new PrintOptions { Subset = PageSubset.Odd }, 10));
+
+    [Fact]
+    public void Even_Reversed()
+        => Assert.Equal(new[] { 9, 7, 5, 3, 1 },
+            PageSelector.Select(new PrintOptions { Subset = PageSubset.Even, Reverse = true }, 10));
+
+    [Fact]
+    public void Current_IsSinglePage()
+        => Assert.Equal(new[] { 3 },
+            PageSelector.Select(new PrintOptions { Scope = PageScope.Current, CurrentPage = 3 }, 10));
+
+    [Fact]
+    public void Current_OutOfRange_IsEmpty()
+        => Assert.Empty(PageSelector.Select(new PrintOptions { Scope = PageScope.Current, CurrentPage = 12 }, 10));
+}
