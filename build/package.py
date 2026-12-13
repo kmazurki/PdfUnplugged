@@ -2,7 +2,7 @@
 
     python build/package.py [win-x64 linux-x64 osx-x64 osx-arm64]
 
-Outputs go to dist/. Each build is self-contained (no .NET needed on the target) and trimmed.
+Outputs go to dist/; win-x64 also gets a setup.exe when Inno Setup 6 is installed. Each build is self-contained (no .NET needed on the target) and trimmed.
 macOS builds get PDFium 151 (the newest build that still runs on macOS 12 Monterey), and every
 Mach-O file is checked to require macOS 12.0 or older.
 """
@@ -47,7 +47,37 @@ def publish(rid):
     for name in os.listdir(out):
         if name.endswith((".pdb", ".dbg", ".dwarf")) or name.startswith(DEBUG_ONLY):
             os.remove(os.path.join(out, name))
+    write_notices(out, rid)
     return out
+
+
+def nuget_dir(package):
+    """Newest cached version folder of a NuGet package."""
+    root = os.environ.get("NUGET_PACKAGES") or os.path.join(os.path.expanduser("~"), ".nuget", "packages")
+    folder = os.path.join(root, package.lower())
+    versions = sorted(os.listdir(folder), key=lambda v: [int(x) if x.isdigit() else 0 for x in v.replace("-", ".").split(".")])
+    return os.path.join(folder, versions[-1])
+
+
+def write_notices(out, rid):
+    """THIRD-PARTY-NOTICES.txt: our header plus the licence files shipped inside the packages."""
+    parts = [open(os.path.join(ROOT, "build", "notices-header.txt"), encoding="utf-8").read()]
+    runtime = nuget_dir(f"microsoft.netcore.app.runtime.{rid}")
+    for title, path in (("SkiaSharp", os.path.join(nuget_dir("skiasharp"), "LICENSE.txt")),
+                        ("HarfBuzzSharp", os.path.join(nuget_dir("harfbuzzsharp"), "LICENSE.txt")),
+                        (".NET runtime", os.path.join(runtime, "LICENSE.TXT")),
+                        (".NET runtime third-party notices", os.path.join(runtime, "THIRD-PARTY-NOTICES.TXT"))):
+        with open(path, encoding="utf-8", errors="replace") as f:
+            parts.append(f"\n\n{'=' * 78}\n{title}\n{'=' * 78}\n\n" + f.read().strip() + "\n")
+    with open(os.path.join(out, "THIRD-PARTY-NOTICES.txt"), "w", encoding="utf-8", newline="\r\n" if rid.startswith("win") else "\n") as f:
+        f.write("".join(parts))
+
+
+def find_iscc():
+    candidates = [os.environ.get("ISCC", ""),
+                  os.path.join(os.environ.get("LOCALAPPDATA", ""), "Programs", "Inno Setup 6", "ISCC.exe"),
+                  r"C:\Program Files (x86)\Inno Setup 6\ISCC.exe", r"C:\Program Files\Inno Setup 6\ISCC.exe"]
+    return next((c for c in candidates if c and os.path.isfile(c)), None)
 
 
 def size_mb(path):
@@ -162,7 +192,13 @@ def package_windows(rid):
     shutil.copy(os.path.join(ROOT, "build", "windows", "README.txt"), out)
     target = os.path.join(DIST, f"PdfUnplugged-{VERSION}-{rid}.zip")
     zip_tree(target, out, APP)
-    return out, target
+    iscc = find_iscc()
+    if not iscc:
+        print("  note: Inno Setup 6 not found (winget install JRSoftware.InnoSetup) - installer skipped")
+        return out, target
+    run(iscc, "/Q", f"/DVersion={VERSION}", f"/DSourceDir={out}", f"/DOutputDir={DIST}",
+        os.path.join(ROOT, "build", "windows", "installer.iss"))
+    return out, os.path.join(DIST, f"PdfUnplugged-{VERSION}-{rid}-setup.exe")
 
 
 def package_linux(rid):

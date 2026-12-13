@@ -8,3 +8,4 @@
 *.plist text eol=lf
 build/linux/*.txt text eol=lf
 build/macos/*.txt text eol=lf
+*.iss text eol=crlf
