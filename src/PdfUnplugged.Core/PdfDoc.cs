@@ -15,6 +15,9 @@ public sealed class PdfOpenException(string message, bool needsPassword = false)
 /// <summary>A search match: rectangles in PDF points, top-left page origin.</summary>
 public sealed record SearchHit(int Page, RectangleF[] Rects);
 
+/// <summary>A table-of-contents entry; <see cref="Page"/> is -1 when it has no target in this document.</summary>
+public sealed record OutlineItem(string Title, int Page, IReadOnlyList<OutlineItem> Children);
+
 public readonly record struct Bgra(byte B, byte G, byte R, byte A)
 {
     public float GetBrightness() => (Math.Max(R, Math.Max(G, B)) + Math.Min(R, Math.Min(G, B))) / 510f;
@@ -154,6 +157,56 @@ public sealed class PdfDoc : IDisposable
             }
             finally { fpdfview.FPDFBitmapDestroy(pb); }
         }
+    }
+
+    /// <summary>The document's table of contents (bookmarks), or an empty list. Cached.</summary>
+    public IReadOnlyList<OutlineItem> Outline() => _outline ??= ReadOutline();
+
+    IReadOnlyList<OutlineItem>? _outline;
+
+    IReadOnlyList<OutlineItem> ReadOutline()
+    {
+        lock (Gate)
+        {
+            var seen = new HashSet<IntPtr>(); // malformed files can loop
+            List<OutlineItem> Level(FpdfBookmarkT? parent, int depth)
+            {
+                var items = new List<OutlineItem>();
+                if (depth > 32) return items;
+                for (var b = fpdf_doc.FPDFBookmarkGetFirstChild(Handle, parent); b != null && b.__Instance != IntPtr.Zero && items.Count < 10_000;
+                     b = fpdf_doc.FPDFBookmarkGetNextSibling(Handle, b))
+                {
+                    if (!seen.Add(b.__Instance)) break;
+                    items.Add(new OutlineItem(Title(b), Target(b), Level(b, depth + 1)));
+                }
+                return items;
+            }
+            return Level(null, 0);
+        }
+    }
+
+    string Title(FpdfBookmarkT b)
+    {
+        uint bytes = (uint)fpdf_doc.FPDFBookmarkGetTitle(b, IntPtr.Zero, 0);
+        if (bytes <= 2) return "";
+        var buf = Marshal.AllocHGlobal((int)bytes);
+        try
+        {
+            fpdf_doc.FPDFBookmarkGetTitle(b, buf, bytes);
+            return Marshal.PtrToStringUni(buf, (int)bytes / 2 - 1).Trim();
+        }
+        finally { Marshal.FreeHGlobal(buf); }
+    }
+
+    int Target(FpdfBookmarkT b)
+    {
+        var dest = fpdf_doc.FPDFBookmarkGetDest(Handle, b);
+        if (dest == null || dest.__Instance == IntPtr.Zero)
+        {
+            var action = fpdf_doc.FPDFBookmarkGetAction(b);
+            if (action != null && action.__Instance != IntPtr.Zero) dest = fpdf_doc.FPDFActionGetDest(Handle, action);
+        }
+        return dest == null || dest.__Instance == IntPtr.Zero ? -1 : fpdf_doc.FPDFDestGetDestPageIndex(Handle, dest);
     }
 
     /// <summary>Plain text of a page (cached).</summary>

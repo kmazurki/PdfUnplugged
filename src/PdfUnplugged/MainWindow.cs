@@ -16,6 +16,8 @@ namespace PdfUnplugged;
 sealed class MainWindow : Window
 {
     readonly PdfViewer _view = new();
+    readonly Sidebar _sidebar;
+    readonly Border _sidebarHost = new() { BorderBrush = new SolidColorBrush(Color.FromRgb(0xD0, 0xD0, 0xD0)), BorderThickness = new Thickness(0, 0, 1, 0) };
     readonly FindBar _find;
     readonly TextBox _pageBox = new() { Width = 52, TextAlignment = TextAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
     readonly TextBlock _pageCount = new() { Text = "/ 0", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(6, 0, 4, 0) };
@@ -49,11 +51,16 @@ sealed class MainWindow : Window
         try { Icon = new WindowIcon(Avalonia.Platform.AssetLoader.Open(new Uri("avares://PdfUnplugged/Assets/app.png"))); } catch { }
 
         _find = new FindBar(_view);
+        _sidebar = new Sidebar(_view);
+        _sidebarHost.Child = _sidebar;
+        _sidebarHost.IsVisible = false; // shown once a document is open, if the user wants it
         var bar = BuildToolbar();
         var dock = new DockPanel();
         DockPanel.SetDock(bar, Dock.Top);
+        DockPanel.SetDock(_sidebarHost, Dock.Left);
         DockPanel.SetDock(_find, Dock.Top);
         dock.Children.Add(bar);
+        dock.Children.Add(_sidebarHost);
         dock.Children.Add(_find);
         dock.Children.Add(_view);
         Content = dock;
@@ -110,6 +117,8 @@ sealed class MainWindow : Window
             Orientation = Orientation.Horizontal, Spacing = 2,
             Children =
             {
+                Btn(Ui.Glyph.Sidebar, $"Show or hide pages and contents ({k}B)", ToggleSidebar),
+                Sep(),
                 Btn(Ui.Glyph.Open, $"Open ({k}O)", () => _ = ShowOpenDialog(), needsDoc: false),
                 Btn(Ui.Glyph.Print, $"Print ({k}P)", () => _ = ShowPrint()),
                 Sep(),
@@ -189,6 +198,7 @@ sealed class MainWindow : Window
         else if (cmd && e.Key is Key.D1 or Key.NumPad1) _view.SetZoom(1);
         else if (cmd && e.Key is Key.D2 or Key.NumPad2) _view.FitWidth();
         else if (cmd && e.Key == Key.W) CloseDocument();
+        else if (cmd && e.Key == Key.B && _doc != null) ToggleSidebar();
         else handled = false;
         e.Handled = handled;
         if (!handled) base.OnKeyDown(e);
@@ -235,6 +245,8 @@ sealed class MainWindow : Window
         _doc = doc;
         _find.Reset();
         _view.Document = doc;
+        _sidebar.SetDocument(doc);
+        _sidebarHost.IsVisible = App.Settings.Sidebar;
         _view.SetZoom(1.0); // every document opens at actual size (100%), top of page 1
         old?.Dispose();
         App.Settings.LastFolder = Path.GetDirectoryName(path);
@@ -243,11 +255,19 @@ sealed class MainWindow : Window
         _view.FocusView();
     }
 
+    void ToggleSidebar()
+    {
+        App.Settings.Sidebar = !App.Settings.Sidebar;
+        _sidebarHost.IsVisible = App.Settings.Sidebar && _doc != null;
+    }
+
     void CloseDocument()
     {
         if (_doc == null) return;
         _find.CloseBar();
         _view.Document = null;
+        _sidebar.SetDocument(null);
+        _sidebarHost.IsVisible = false;
         _doc.Dispose();
         _doc = null;
         Title = App.ProductName;
@@ -281,6 +301,7 @@ sealed class MainWindow : Window
             case "find": _find.OpenBar(); await Task.Delay(300); _find.SetQuery(arg); break;
             case "next": _find.Step(+1); break;
             case "wait": await Task.Delay(int.Parse(arg)); break;
+            case "sidebar": ToggleSidebar(); await Task.Delay(500); break;
             case "max": WindowState = WindowState.Maximized; await Task.Delay(1500); break;
             case "end": _view.ScrollBy(0, 1e9); break;
             case "scroll": // scroll:x/y in DIPs from the top-left; renders settle before the next step

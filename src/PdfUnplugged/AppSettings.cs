@@ -13,6 +13,8 @@ public sealed class AppSettings
     public int[]? Window { get; set; } // x, y, width, height
     public bool Maximized { get; set; }
     public string? LastFolder { get; set; }
+    /// <summary>Whether the page/contents bar on the left is shown.</summary>
+    public bool Sidebar { get; set; } = true;
     /// <summary>Per printer: paper name and margins (points) chosen in Page Setup.</summary>
     public Dictionary<string, PageSetup> PageSetups { get; set; } = new();
     /// <summary>Per printer: driver options chosen in Properties (macOS/Linux).</summary>

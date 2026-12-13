@@ -19,6 +19,7 @@ static class Ui
         public const string Print = "M7 9 V3.5 h10 V9 M7 17 H4.5 a1.5 1.5 0 0 1 -1.5-1.5 V10.5 A1.5 1.5 0 0 1 4.5 9 h15 a1.5 1.5 0 0 1 1.5 1.5 v5 a1.5 1.5 0 0 1 -1.5 1.5 H17 M7 14 h10 v6.5 H7 z";
         public const string ZoomIn = "M10.5 4 a6.5 6.5 0 1 0 0.01 0 z M15.2 15.2 L20.5 20.5 M7.5 10.5 h6 M10.5 7.5 v6";
         public const string ZoomOut = "M10.5 4 a6.5 6.5 0 1 0 0.01 0 z M15.2 15.2 L20.5 20.5 M7.5 10.5 h6";
+        public const string Sidebar = "M3.5 5 h17 v14 h-17 z M9 5 v14 M5 8.5 h2 M5 11.5 h2 M5 14.5 h2";
         public const string Find = "M10.5 4 a6.5 6.5 0 1 0 0.01 0 z M15.2 15.2 L20.5 20.5";
         public const string Up = "M6 15 L12 9 L18 15";
         public const string Down = "M6 9 L12 15 L18 9";

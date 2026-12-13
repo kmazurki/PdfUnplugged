@@ -39,6 +39,31 @@ public static class TestPdf
         return Write(objs);
     }
 
+    /// <summary>Three pages with an outline: "Intro" → p1, "Chapter 2" → p3 with child "Section 2.1" → p3, "Broken" → no target.</summary>
+    public static string CreateWithOutline()
+    {
+        // 1 catalog, 2 pages, 3 font, 4..6 contents, 7..9 pages, 10 outline root, 11..14 items
+        var objs = new List<string>
+        {
+            "<< /Type /Catalog /Pages 2 0 R /Outlines 10 0 R /PageMode /UseOutlines >>",
+            "<< /Type /Pages /Kids [7 0 R 8 0 R 9 0 R] /Count 3 >>",
+            "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+        };
+        for (int i = 1; i <= 3; i++)
+        {
+            string t = $"BT /F1 24 Tf 72 750 Td (Page {i}) Tj ET";
+            objs.Add($"<< /Length {t.Length} >>\nstream\n{t}\nendstream");
+        }
+        for (int i = 0; i < 3; i++)
+            objs.Add($"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R >> >> /Contents {4 + i} 0 R >>");
+        objs.Add("<< /Type /Outlines /First 11 0 R /Last 14 0 R /Count 3 >>");
+        objs.Add("<< /Title (Intro) /Parent 10 0 R /Next 12 0 R /Dest [7 0 R /Fit] >>");
+        objs.Add("<< /Title (Chapter 2) /Parent 10 0 R /Prev 11 0 R /Next 14 0 R /First 13 0 R /Last 13 0 R /Count 1 /Dest [9 0 R /Fit] >>");
+        objs.Add("<< /Title (Section 2.1) /Parent 12 0 R /A << /S /GoTo /D [9 0 R /XYZ 0 500 0] >> >>");
+        objs.Add("<< /Title (Broken) /Parent 10 0 R /Prev 12 0 R >>");
+        return Write(objs);
+    }
+
     /// <summary>One A4 page with each of <paramref name="lines"/> on its own text line, 30 pt apart.</summary>
     public static string CreateLines(params string[] lines)
     {
