@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Krzysztof Mazurkiewicz
+// SPDX-License-Identifier: MIT
+
 namespace PdfUnplugged.Core;
 
 /// <summary>A rectangle in whole pixels.</summary>
@@ -52,7 +55,7 @@ public static class TileLayout
         var draw = new List<int>();
         if (fallback >= 0) draw.Add(fallback);
         for (int i = 0; i < tiles.Count; i++)
-            if (IsSharp(tiles[i], scale) && Overlaps(tiles[i], visible)) draw.Add(i);
+            if (IsSharp(tiles[i], scale) && Overlaps(tiles[i], visible) && !CoveredByAnother(tiles, i, scale)) draw.Add(i);
         return new Plan(draw.ToArray(), true);
     }
 
@@ -70,6 +73,31 @@ public static class TileLayout
         }
         double k = pageWidthDip / (pageWidthPt * t.Scale);
         return new DipRect(pageLeft + t.X * k, pageTop + t.Y * k, t.Width * k, t.Height * k);
+    }
+
+    /// <summary>The visible part of a page (DIPs from the page's top-left) in pixels of its rendering.</summary>
+    /// Rounded outwards, then clamped to the page: rounding must never make the view look bigger than any rendering
+    /// of the whole page (that made every frame re-render the page, filling memory with copies).
+    public static PxRect VisiblePixels(double x, double y, double w, double h, double pxPerDip, int fullW, int fullH)
+    {
+        int l = Math.Clamp((int)Math.Floor(x * pxPerDip), 0, fullW), t = Math.Clamp((int)Math.Floor(y * pxPerDip), 0, fullH);
+        int r = Math.Clamp((int)Math.Ceiling((x + w) * pxPerDip), l, fullW), b = Math.Clamp((int)Math.Ceiling((y + h) * pxPerDip), t, fullH);
+        return new PxRect(l, t, r - l, b - t);
+    }
+
+    /// <summary>Another sharp tile holds all of tile i (for identical tiles, the later one wins).</summary>
+    static bool CoveredByAnother(IReadOnlyList<Tile> tiles, int i, double scale)
+    {
+        var a = tiles[i];
+        for (int j = 0; j < tiles.Count; j++)
+        {
+            if (j == i || !IsSharp(tiles[j], scale)) continue;
+            var b = tiles[j];
+            bool contains = b.X <= a.X && b.Y <= a.Y && b.X + b.Width >= a.X + a.Width && b.Y + b.Height >= a.Y + a.Height;
+            bool same = contains && b.X == a.X && b.Y == a.Y && b.Width == a.Width && b.Height == a.Height;
+            if (contains && (!same || j > i)) return true;
+        }
+        return false;
     }
 
     static bool IsSharp(Tile t, double scale) => Math.Abs(t.Scale - scale) < Same;

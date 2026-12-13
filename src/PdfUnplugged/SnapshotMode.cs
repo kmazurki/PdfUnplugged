@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Krzysztof Mazurkiewicz
+// SPDX-License-Identifier: MIT
+
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media.Imaging;
@@ -36,6 +39,8 @@ static class SnapshotMode
             await Task.Delay(1200);
         }
         Save(Topmost(shot), target);
+        var me = System.Diagnostics.Process.GetCurrentProcess();
+        Console.Error.WriteLine($"SNAPSHOT MEMORY: peak working set {me.PeakWorkingSet64 >> 20} MB, now {me.WorkingSet64 >> 20} MB, managed {GC.GetTotalMemory(false) >> 20} MB");
         Dispatcher.UIThread.Post(() => Environment.Exit(0));
     }
 

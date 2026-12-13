@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Krzysztof Mazurkiewicz
+// SPDX-License-Identifier: MIT
+
 using System.Collections.Concurrent;
 using System.Runtime.InteropServices;
 using Avalonia;
@@ -21,8 +24,8 @@ public sealed class PdfViewer : Grid
 {
     public const double MinZoom = 0.1, MaxZoom = 8;
     const double Gap = 12;                       // DIPs between pages and around the edges
-    const long MaxFullPagePixels = 16_000_000;   // above this only the visible part of a page is rendered
-    const long CacheBytes = 256L << 20;          // rendered page images kept in memory
+    const long MaxFullPagePixels = 4_000_000;    // above this (and the window's own size) only the visible part is rendered
+    const long CacheBytes = 128L << 20;          // rendered page images kept in memory (the GPU holds a copy of each too)
     static readonly double[] ZoomSteps = { 0.1, 0.25, 0.33, 0.5, 0.67, 0.75, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2, 2.5, 3, 4, 5, 6, 8 };
 
     readonly Surface _surface;
@@ -333,18 +336,20 @@ public sealed class PdfViewer : Grid
 
             // Visible part of the page, in device pixels of the page bitmap.
             var visDip = r.Intersect(view).Translate(-new Vector(r.X, r.Y));
-            var visPx = new PixelRect((int)Math.Floor(visDip.X * scale), (int)Math.Floor(visDip.Y * scale),
-                (int)Math.Ceiling(visDip.Width * scale), (int)Math.Ceiling(visDip.Height * scale));
-            DrawPage(ctx, i, screen, visPx, s * scale);
+            DrawPage(ctx, i, screen, visDip, s * scale);
             DrawHits(ctx, i, screen, s);
         }
     }
 
-    void DrawPage(DrawingContext ctx, int page, Rect screen, PixelRect visible, double pxPerPt)
+    void DrawPage(DrawingContext ctx, int page, Rect screen, Rect visDip, double pxPerPt)
     {
         var ps = _doc!.PageSize(page);
-        int fullW = (int)Math.Round(ps.Width * pxPerPt), fullH = (int)Math.Round(ps.Height * pxPerPt);
-        bool partial = (long)fullW * fullH > MaxFullPagePixels;
+        int fullW = Math.Max(1, (int)Math.Round(ps.Width * pxPerPt)), fullH = Math.Max(1, (int)Math.Round(ps.Height * pxPerPt));
+        var vis = TileLayout.VisiblePixels(visDip.X, visDip.Y, visDip.Width, visDip.Height, fullW / screen.Width, fullW, fullH);
+        var visible = new PixelRect(vis.X, vis.Y, vis.Width, vis.Height);
+        double rs = RenderScale;
+        long viewPx = (long)(Viewport.Width * rs * Viewport.Height * rs);
+        bool partial = (long)fullW * fullH > Math.Max(MaxFullPagePixels, viewPx * 3 / 2);
         var full = new PixelRect(0, 0, fullW, fullH);
         var wanted = partial ? Expand(visible, full) : full;
 
@@ -371,7 +376,8 @@ public sealed class PdfViewer : Grid
 
     static PixelRect Expand(PixelRect v, PixelRect bounds)
     {
-        var r = new PixelRect(v.X - v.Width / 2, v.Y - v.Height / 2, v.Width * 2, v.Height * 2);
+        // A quarter of the view extra on each side: small scrolls stay sharp without rendering 4x the screen.
+        var r = new PixelRect(v.X - v.Width / 4, v.Y - v.Height / 4, v.Width * 3 / 2, v.Height * 3 / 2);
         return r.Intersect(bounds);
     }
 
@@ -415,8 +421,10 @@ public sealed class PdfViewer : Grid
                 int fullW = Math.Max(1, (int)Math.Round(ps.Width * job.Scale)), fullH = Math.Max(1, (int)Math.Round(ps.Height * job.Scale));
                 var region = job.Region.Intersect(new PixelRect(0, 0, fullW, fullH));
                 if (region.Width <= 0 || region.Height <= 0) continue;
-                var img = doc.RenderRegion(job.Page, fullW, fullH, region.X, region.Y, region.Width, region.Height);
-                var bmp = ToBitmap(img);
+                // PDFium draws straight into the bitmap's memory: no managed pixel array per render.
+                var bmp = new WriteableBitmap(new PixelSize(region.Width, region.Height), new Vector(96, 96), PixelFormat.Bgra8888, AlphaFormat.Premul);
+                using (var fb = bmp.Lock())
+                    doc.RenderRegionInto(fb.Address, fb.RowBytes, job.Page, fullW, fullH, region.X, region.Y, region.Width, region.Height);
                 int gen = job.Gen;
                 Dispatcher.UIThread.Post(() =>
                 {

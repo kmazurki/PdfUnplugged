@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Krzysztof Mazurkiewicz
+// SPDX-License-Identifier: MIT
+
 using System.Drawing;
 using System.Runtime.InteropServices;
 using PDFiumCore;
@@ -125,28 +128,32 @@ public sealed class PdfDoc : IDisposable
         int stride = bmpW * 4;
         var pixels = new byte[(long)stride * bmpH];
         var pin = GCHandle.Alloc(pixels, GCHandleType.Pinned);
-        try
-        {
-            lock (Gate)
-            {
-                var pb = fpdfview.FPDFBitmapCreateEx(bmpW, bmpH, FPDFBitmap_BGRA, pin.AddrOfPinnedObject(), stride);
-                try
-                {
-                    fpdfview.FPDFBitmapFillRect(pb, 0, 0, bmpW, bmpH, 0xFFFFFFFF);
-                    var page = fpdfview.FPDF_LoadPage(Handle, index);
-                    try
-                    {
-                        int flags = FPDF_ANNOT | (grayscale ? FPDF_GRAYSCALE : 0) | (forPrint ? FPDF_PRINTING : FPDF_LCD_TEXT);
-                        fpdfview.FPDF_RenderPageBitmap(pb, page, -offX, -offY, Math.Max(1, fullW), Math.Max(1, fullH), 0, flags);
-                    }
-                    finally { fpdfview.FPDF_ClosePage(page); }
-                }
-                finally { fpdfview.FPDFBitmapDestroy(pb); }
-            }
-        }
+        try { RenderRegionInto(pin.AddrOfPinnedObject(), stride, index, fullW, fullH, offX, offY, bmpW, bmpH, grayscale, forPrint); }
         finally { pin.Free(); }
         if (grayscale) ImageOps.ToGray(pixels); // FPDF_GRAYSCALE does not cover every content type
         return new RenderedImage(bmpW, bmpH, stride, pixels);
+    }
+
+    /// <summary>Renders part of a page straight into caller-owned BGRA memory (e.g. a locked bitmap): no extra copy.</summary>
+    public void RenderRegionInto(IntPtr buffer, int stride, int index, int fullW, int fullH, int offX, int offY, int bmpW, int bmpH,
+        bool grayscale = false, bool forPrint = false)
+    {
+        lock (Gate)
+        {
+            var pb = fpdfview.FPDFBitmapCreateEx(bmpW, bmpH, FPDFBitmap_BGRA, buffer, stride);
+            try
+            {
+                fpdfview.FPDFBitmapFillRect(pb, 0, 0, bmpW, bmpH, 0xFFFFFFFF);
+                var page = fpdfview.FPDF_LoadPage(Handle, index);
+                try
+                {
+                    int flags = FPDF_ANNOT | (grayscale ? FPDF_GRAYSCALE : 0) | (forPrint ? FPDF_PRINTING : FPDF_LCD_TEXT);
+                    fpdfview.FPDF_RenderPageBitmap(pb, page, -offX, -offY, Math.Max(1, fullW), Math.Max(1, fullH), 0, flags);
+                }
+                finally { fpdfview.FPDF_ClosePage(page); }
+            }
+            finally { fpdfview.FPDFBitmapDestroy(pb); }
+        }
     }
 
     /// <summary>Plain text of a page (cached).</summary>
