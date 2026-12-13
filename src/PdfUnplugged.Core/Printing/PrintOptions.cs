@@ -56,4 +56,16 @@ public sealed class PrintOptions
     public int Dpi { get; set; } = 300;
 
     public PrintOptions Clone() => (PrintOptions)MemberwiseClone();
+
+    /// <summary>What the dialog remembers: preferences stay, per-job choices reset (copies go back to 1).</summary>
+    public PrintOptions ForNextTime()
+    {
+        var n = Clone();
+        n.Copies = 1;
+        n.Scope = PageScope.All;
+        n.CurrentPage = 0;
+        n.BookletSheetFrom = 1;
+        n.BookletSheetTo = 0;
+        return n;
+    }
 }

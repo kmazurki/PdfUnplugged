@@ -73,3 +73,26 @@ public class PageSelectorTests
         Assert.Equal(new[] { 0, 1, 2, 6 }, pages);
     }
 }
+
+public class PrintOptionsTests
+{
+    [Fact]
+    public void ForNextTime_ResetsPerJobChoices_KeepsPreferences()
+    {
+        var o = new PrintOptions
+        {
+            Copies = 10, Scope = PageScope.Range, RangeText = "3-5", CurrentPage = 4, BookletSheetFrom = 2, BookletSheetTo = 3,
+            Grayscale = true, Mode = SizingMode.Multiple, Duplex = DuplexMode.LongEdge, PrinterName = "P",
+        };
+        var n = o.ForNextTime();
+        Assert.Equal(1, n.Copies);
+        Assert.Equal(PageScope.All, n.Scope);
+        Assert.Equal(1, n.BookletSheetFrom);
+        Assert.Equal(0, n.BookletSheetTo);
+        Assert.True(n.Grayscale);
+        Assert.Equal(SizingMode.Multiple, n.Mode);
+        Assert.Equal(DuplexMode.LongEdge, n.Duplex);
+        Assert.Equal("P", n.PrinterName);
+        Assert.Equal(10, o.Copies); // the original is untouched
+    }
+}

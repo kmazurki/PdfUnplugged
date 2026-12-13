@@ -694,9 +694,7 @@ sealed class PrintWindow : Window
                 _status.Text = "Sending to printer…";
                 await _backend.Print(new PrintRequest(composed, sheets, job, o));
             }
-            var keep = _o.Clone();
-            keep.Scope = PageScope.All;
-            App.Settings.Print = keep;
+            App.Settings.Print = _o.ForNextTime();
             App.Settings.Save();
             Close();
         }
