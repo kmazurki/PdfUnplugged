@@ -46,6 +46,8 @@ sealed class PrintWindow : Window
     readonly ToggleButton[] _modeButtons;
     readonly ContentControl _modePanel = new();
     Control? _sizePanel, _posterPanel, _multiplePanel, _bookletPanel;
+    Action? _moreToggle;
+    readonly TextBlock _scaleLine = new() { Foreground = new SolidColorBrush(AvColor.FromRgb(0x55, 0x55, 0x55)) };
     // Size
     readonly RadioButton _fit = new() { Content = "Fit", GroupName = "fit" };
     readonly RadioButton _actual = new() { Content = "Actual size", GroupName = "fit" };
@@ -194,15 +196,11 @@ sealed class PrintWindow : Window
 
         var pages = Group("Pages to Print", V(8,
             H(18, _all, _current, H(8, _range, _rangeText)),
-            new Expander
-            {
-                Header = "More Options",
-                Content = V(6, Dlg.Row("Odd or Even Pages:", _subset, 140), _reverse),
-            }));
+            MoreOptions(V(6, Dlg.Row("Odd or Even Pages:", _subset, 140), _reverse))));
 
         var modeGrid = new UniformGrid { Columns = 4, Rows = 1 };
         foreach (var b in _modeButtons) { b.Margin = new Thickness(0, 0, 6, 0); modeGrid.Children.Add(b); }
-        var sizing = Group("Page Sizing & Handling", V(10, modeGrid, _modePanel),
+        var sizing = Group("Page Sizing & Handling", V(10, modeGrid, _modePanel, _scaleLine),
             Info("Size: one page per sheet. Poster: one page across several sheets. Multiple: several pages per sheet. Booklet: fold-and-staple order."));
 
         var duplex = Group("Two-Sided Printing", V(6, _duplex, H(24, _longEdge, _shortEdge)));
@@ -285,6 +283,27 @@ sealed class PrintWindow : Window
         Dlg.Row("Booklet subset:", _bookletSubset, 130),
         Dlg.Row("Sheets from:", H(8, _sheetFrom, L("to"), _sheetTo), 130),
         Dlg.Row("Binding:", _binding, 130));
+
+    /// <summary>A small "More Options ⌄" link that shows or hides <paramref name="body"/> (compact, not a big expander box).</summary>
+    Control MoreOptions(Control body)
+    {
+        body.IsVisible = false;
+        body.Margin = new Thickness(4, 2, 0, 0);
+        var chevron = new ContentControl { Content = Ui.Icon(Ui.Glyph.Down, 14), VerticalAlignment = VerticalAlignment.Center };
+        var link = new Button
+        {
+            Background = Brushes.Transparent, BorderThickness = new Thickness(0), Padding = new Thickness(0, 2),
+            HorizontalAlignment = HorizontalAlignment.Left,
+            Content = H(4, new TextBlock { Text = "More Options", Foreground = new SolidColorBrush(AvColor.FromRgb(0x1A, 0x5F, 0xB4)) }, chevron),
+        };
+        _moreToggle = () =>
+        {
+            body.IsVisible = !body.IsVisible;
+            chevron.Content = Ui.Icon(body.IsVisible ? Ui.Glyph.Up : Ui.Glyph.Down, 14);
+        };
+        link.Click += (_, _) => _moreToggle();
+        return V(2, link, body);
+    }
 
     static Control At(Control c, int row, int col) { Grid.SetRow(c, row); Grid.SetColumn(c, col); return c; }
 
@@ -561,6 +580,8 @@ sealed class PrintWindow : Window
             }
         }
 
+        _scaleLine.Text = SheetLayout.ScaleText(_sheets) is { } scale ? $"Pages print at {scale} of their original size." : "";
+
         var ps = _doc.PageSize(Math.Clamp(_o.CurrentPage, 0, _doc.PageCount - 1));
         _docSize.Text = $"Document: {Units.Size(ps)}";
         _paperSize.Text = $"{Paper.Display}: {Units.Size(Paper.Size)}";
@@ -694,6 +715,12 @@ sealed class PrintWindow : Window
             case "printer": _printer.SelectedItem = v; await PrinterChanged(); break;
             case "landscape": _oLandscape.IsChecked = true; break;
             case "help": _ = Ui.Message(this, HelpText, "Print Help"); break;
+            case "fit": _fit.IsChecked = true; break;
+            case "more": _moreToggle?.Invoke(); break;
+            case "copies":
+                _copies.Value = decimal.Parse(v);
+                if (Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(_copies).OfType<TextBox>().FirstOrDefault() is { } tb) { tb.Focus(); tb.SelectAll(); }
+                break;
             case "go": await DoPrint(); return;
         }
         Rebuild();

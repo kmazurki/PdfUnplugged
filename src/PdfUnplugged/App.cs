@@ -23,6 +23,11 @@ sealed class App : Application
         {
             Setters = { new Setter(Button.HorizontalContentAlignmentProperty, Avalonia.Layout.HorizontalAlignment.Center) },
         });
+        // Selected text sits on the accent colour (e.g. red); black on it is unreadable, like Windows use white.
+        Styles.Add(new Style(x => x.Is<TextBox>())
+        {
+            Setters = { new Setter(TextBox.SelectionForegroundBrushProperty, Avalonia.Media.Brushes.White) },
+        });
         RequestedThemeVariant = ThemeVariant.Light;
         Name = ProductName;
     }
