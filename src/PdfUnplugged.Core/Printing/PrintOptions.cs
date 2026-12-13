@@ -49,7 +49,7 @@ public sealed class PrintOptions
     public int BookletSheetTo { get; set; } = 0;
     public bool BindingRight { get; set; }
 
-    public DuplexMode Duplex { get; set; } = DuplexMode.Off;
+    public DuplexMode Duplex { get; set; } = DuplexMode.LongEdge;
     public Orient Orientation { get; set; } = Orient.Auto;
 
     public bool PrintAsImage { get; set; }

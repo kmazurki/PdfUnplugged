@@ -77,6 +77,19 @@ public class PageSelectorTests
 public class PrintOptionsTests
 {
     [Fact]
+    public void Defaults_AreWhatTheDialogShowsAtEveryAppStart()
+    {
+        var o = new PrintOptions();
+        Assert.Null(o.PrinterName); // → the system default printer
+        Assert.Equal(PageScope.All, o.Scope);
+        Assert.Equal(SizingMode.Size, o.Mode);
+        Assert.Equal(FitMode.Fit, o.Fit);
+        Assert.Equal(DuplexMode.LongEdge, o.Duplex);
+        Assert.Equal(Orient.Auto, o.Orientation);
+        Assert.Equal(1, o.Copies);
+    }
+
+    [Fact]
     public void ForNextTime_ResetsPerJobChoices_KeepsPreferences()
     {
         var o = new PrintOptions

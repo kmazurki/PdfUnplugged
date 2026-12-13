@@ -44,6 +44,10 @@ sealed class PrintWindow : Window
     readonly CheckBox _reverse = new() { Content = "Reverse pages" };
 
     readonly ToggleButton[] _modeButtons;
+    /// <summary>Remembered while the app runs; every app start begins from the defaults (system printer,
+    /// all pages, Size/Fit, two-sided, auto orientation, 1 copy).</summary>
+    static PrintOptions SessionOptions = new();
+
     readonly ContentControl _modePanel = new();
     Control? _sizePanel, _posterPanel, _multiplePanel, _bookletPanel;
     Action? _moreToggle;
@@ -95,7 +99,7 @@ sealed class PrintWindow : Window
     public PrintWindow(PdfDoc doc, int currentPage)
     {
         _doc = doc;
-        _o = App.Settings.Print.Clone();
+        _o = SessionOptions.Clone();
         _o.Scope = PageScope.All;
         _o.CurrentPage = currentPage;
         _o.RangeText = doc.PageCount > 1 ? $"1 - {doc.PageCount}" : "1";
@@ -694,7 +698,7 @@ sealed class PrintWindow : Window
                 _status.Text = "Sending to printer…";
                 await _backend.Print(new PrintRequest(composed, sheets, job, o));
             }
-            App.Settings.Print = _o.ForNextTime();
+            SessionOptions = _o.ForNextTime();
             App.Settings.Save();
             Close();
         }

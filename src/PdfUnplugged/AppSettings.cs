@@ -10,7 +10,6 @@ public sealed class AppSettings
     public int[]? Window { get; set; } // x, y, width, height
     public bool Maximized { get; set; }
     public string? LastFolder { get; set; }
-    public PrintOptions Print { get; set; } = new();
     /// <summary>Per printer: paper name and margins (points) chosen in Page Setup.</summary>
     public Dictionary<string, PageSetup> PageSetups { get; set; } = new();
     /// <summary>Per printer: driver options chosen in Properties (macOS/Linux).</summary>
@@ -25,14 +24,19 @@ public sealed class AppSettings
         public float Bottom { get; set; } = 18;
     }
 
-    static string FilePath => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "PdfUnplugged", "settings.json");
+    /// <summary>The settings file, or null in snapshot (test) mode: test runs start from defaults and must never
+    /// change the user's own settings. PDFUNPLUGGED_SETTINGS points a test run at a file of its own.</summary>
+    static string? FilePath =>
+        Environment.GetEnvironmentVariable("PDFUNPLUGGED_SETTINGS") is { Length: > 0 } custom ? custom
+        : SnapshotMode.Target != null ? null
+        : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "PdfUnplugged", "settings.json");
 
 
     public static AppSettings Load()
     {
         try
         {
-            if (File.Exists(FilePath)) return JsonSerializer.Deserialize(File.ReadAllText(FilePath), SettingsJson.Default.AppSettings) ?? new();
+            if (FilePath is { } path && File.Exists(path)) return JsonSerializer.Deserialize(File.ReadAllText(path), SettingsJson.Default.AppSettings) ?? new();
         }
         catch { /* corrupt settings: start fresh */ }
         return new();
@@ -42,8 +46,9 @@ public sealed class AppSettings
     {
         try
         {
-            Directory.CreateDirectory(Path.GetDirectoryName(FilePath)!);
-            File.WriteAllText(FilePath, JsonSerializer.Serialize(this, SettingsJson.Default.AppSettings));
+            if (FilePath is not { } path) return;
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            File.WriteAllText(path, JsonSerializer.Serialize(this, SettingsJson.Default.AppSettings));
         }
         catch { /* settings are a convenience; never fail because of them */ }
     }
