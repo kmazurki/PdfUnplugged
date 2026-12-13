@@ -36,6 +36,23 @@ public static class TestPdf
         return Write(objs);
     }
 
+    /// <summary>One A4 page with each of <paramref name="lines"/> on its own text line, 30 pt apart.</summary>
+    public static string CreateLines(params string[] lines)
+    {
+        var text = new StringBuilder("BT /F1 20 Tf 72 750 Td 30 TL");
+        foreach (var l in lines) text.Append($" ({l}) Tj T*");
+        text.Append(" ET");
+        string t = text.ToString();
+        return Write(new List<string>
+        {
+            "<< /Type /Catalog /Pages 2 0 R >>",
+            "<< /Type /Pages /Kids [4 0 R] /Count 1 >>",
+            "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R >> >> /Contents 5 0 R >>",
+            $"<< /Length {t.Length} >>\nstream\n{t}\nendstream",
+        });
+    }
+
     static string Write(List<string> objs, string? trailerExtra = null)
     {
         var sb = new StringBuilder("%PDF-1.4\n");

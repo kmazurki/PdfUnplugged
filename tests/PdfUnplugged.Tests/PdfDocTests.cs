@@ -58,6 +58,31 @@ public class PdfDocTests
     }
 
     [Fact]
+    public void Find_MatchesAcrossALineBreak_WithOneRectPerLine()
+    {
+        using var d = PdfDoc.Open(TestPdf.CreateLines("the quick brown", "fox jumps over"));
+        var hit = Assert.Single(d.Find("brown fox", matchCase: false));
+        Assert.Equal(2, hit.Rects.Length);
+        Assert.True(hit.Rects[1].Top > hit.Rects[0].Bottom - 1, "second rect is on the next line");
+    }
+
+    [Fact]
+    public void Find_MatchesAWordHyphenatedAcrossLines()
+    {
+        using var d = PdfDoc.Open(TestPdf.CreateLines("a typical exam-", "ple of text"));
+        Assert.Single(d.Find("example", matchCase: false));
+        Assert.Single(d.Find("exam-", matchCase: false)); // the literal text still matches
+    }
+
+    [Fact]
+    public void Find_ExtraSpacesInTheQueryStillMatch()
+    {
+        using var d = PdfDoc.Open(TestPdf.CreateLines("the quick brown", "fox jumps over"));
+        Assert.Single(d.Find("quick   brown", matchCase: false));
+        Assert.Single(d.Find("over", matchCase: false));
+    }
+
+    [Fact]
     public void Find_IsCaseInsensitiveByDefault()
     {
         using var d = PdfDoc.Open(TestPdf.Create(3));

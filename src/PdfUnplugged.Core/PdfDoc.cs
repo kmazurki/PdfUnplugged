@@ -189,10 +189,8 @@ public sealed class PdfDoc : IDisposable
         {
             ct.ThrowIfCancellationRequested();
             string text = PageText(p);
-            var starts = new List<int>();
-            for (int at = text.IndexOf(query, cmp); at >= 0; at = text.IndexOf(query, at + query.Length, cmp))
-                starts.Add(at);
-            if (starts.Count == 0) continue;
+            var matches = TextMatcher.Find(text, query, cmp); // spans line breaks and line-end hyphens
+            if (matches.Count == 0) continue;
 
             lock (Gate)
             {
@@ -210,9 +208,9 @@ public sealed class PdfDoc : IDisposable
                         fpdfview.FPDF_PageToDevice(page, 0, 0, w, h, 0, x, y, ref dx, ref dy);
                         return new PointF(dx / (float)K, dy / (float)K);
                     }
-                    foreach (int s in starts)
+                    foreach (var (s, len) in matches)
                     {
-                        int rc = fpdf_text.FPDFTextCountRects(tp, s, query.Length);
+                        int rc = fpdf_text.FPDFTextCountRects(tp, s, len);
                         var rects = new RectangleF[Math.Max(0, rc)];
                         for (int r = 0; r < rc; r++)
                         {
