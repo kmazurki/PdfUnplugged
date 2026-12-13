@@ -214,25 +214,30 @@ public static class SheetLayout
         int from = Math.Clamp(o.BookletSheetFrom, 1, sheets);
         int to = o.BookletSheetTo <= 0 ? sheets : Math.Clamp(o.BookletSheetTo, from, sheets);
 
-        var (size, pr) = Orientate(paper, printable, true);
-        var left = new RectangleF(pr.X, pr.Y, pr.Width / 2, pr.Height);
-        var right = new RectangleF(pr.X + pr.Width / 2, pr.Y, pr.Width / 2, pr.Height);
+        // Portrait pages sit side by side on a landscape sheet; landscape pages stack on a portrait sheet.
         var fallback = p.FirstOrDefault(x => x >= 0);
+        var first = pageSize(fallback);
+        bool stacked = first.Width > first.Height;
+        var (size, pr) = Orientate(paper, printable, !stacked);
+        var left = stacked ? new RectangleF(pr.X, pr.Y, pr.Width, pr.Height / 2) : new RectangleF(pr.X, pr.Y, pr.Width / 2, pr.Height);
+        var right = stacked ? new RectangleF(pr.X, pr.Y + pr.Height / 2, pr.Width, pr.Height / 2) : new RectangleF(pr.X + pr.Width / 2, pr.Y, pr.Width / 2, pr.Height);
 
-        Placement Place(int page, RectangleF half, bool towardsSpineIsRight)
+        Placement Place(int page, RectangleF half, bool towardsSpineIsAfter)
         {
             var ps = pageSize(page >= 0 ? page : fallback);
             float s = FitScale(ps, half.Size);
             var sz = new SizeF(ps.Width * s, ps.Height * s);
-            // Pages sit against the spine (centre fold).
-            float x = towardsSpineIsRight ? half.Right - sz.Width : half.Left;
-            return new Placement(page, new RectangleF(x, half.Y + (half.Height - sz.Height) / 2, sz.Width, sz.Height), FullPage(ps));
+            // Pages sit against the spine (the centre fold).
+            var dest = stacked
+                ? new RectangleF(half.X + (half.Width - sz.Width) / 2, towardsSpineIsAfter ? half.Bottom - sz.Height : half.Top, sz.Width, sz.Height)
+                : new RectangleF(towardsSpineIsAfter ? half.Right - sz.Width : half.Left, half.Y + (half.Height - sz.Height) / 2, sz.Width, sz.Height);
+            return new Placement(page, dest, FullPage(ps));
         }
 
         Sheet Side(int l, int r)
         {
             if (o.BindingRight) (l, r) = (r, l);
-            return new Sheet(true, size, new[] { Place(l, left, true), Place(r, right, false) }, NoLines);
+            return new Sheet(!stacked, size, new[] { Place(l, left, true), Place(r, right, false) }, NoLines);
         }
 
         var list = new List<Sheet>();

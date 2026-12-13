@@ -24,6 +24,13 @@ sealed class App : Application
 
     public override void OnFrameworkInitializationCompleted()
     {
+        // Last line of defence: report unexpected errors instead of closing the window under the user.
+        Avalonia.Threading.Dispatcher.UIThread.UnhandledException += (_, e) =>
+        {
+            e.Handled = true;
+            if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime { MainWindow: { } w })
+                _ = Ui.Message(w, "Something went wrong:\n\n" + e.Exception.Message);
+        };
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
             var main = new MainWindow(StartupFile);

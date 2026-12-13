@@ -225,6 +225,29 @@ public sealed class PdfDoc : IDisposable
         return hits;
     }
 
+    // ---------------------------------------------------------------- Windows printing
+
+    [DllImport("pdfium", CallingConvention = CallingConvention.Cdecl)]
+    static extern void FPDF_RenderPage(IntPtr dc, IntPtr page, int startX, int startY, int sizeX, int sizeY, int rotate, int flags);
+
+    /// <summary>
+    /// Windows only: draws a page straight onto a device context (a printer), so text and vector
+    /// art stay vector. Coordinates are device pixels.
+    /// </summary>
+    [System.Runtime.Versioning.SupportedOSPlatform("windows")]
+    public void RenderToDeviceContext(int index, IntPtr hdc, int x, int y, int width, int height, bool grayscale)
+    {
+        lock (Gate)
+        {
+            var page = fpdfview.FPDF_LoadPage(Handle, index);
+            try
+            {
+                FPDF_RenderPage(hdc, page.__Instance, x, y, width, height, 0, FPDF_ANNOT | FPDF_PRINTING | (grayscale ? FPDF_GRAYSCALE : 0));
+            }
+            finally { fpdfview.FPDF_ClosePage(page); }
+        }
+    }
+
     // ---------------------------------------------------------------- saving
 
     [StructLayout(LayoutKind.Sequential)]

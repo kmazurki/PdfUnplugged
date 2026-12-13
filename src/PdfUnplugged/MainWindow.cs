@@ -279,7 +279,7 @@ sealed class MainWindow : Window
                 var dlg = new PrintWindow(_doc, _view.CurrentPage);
                 _ = dlg.ShowDialog(this);
                 await Task.Delay(1500);
-                foreach (var s in arg.Split(',', StringSplitOptions.RemoveEmptyEntries)) dlg.ApplySnapshotSetting(s);
+                foreach (var s in arg.Split(',', StringSplitOptions.RemoveEmptyEntries)) await dlg.ApplySnapshotSetting(s);
                 return dlg;
         }
         return null;

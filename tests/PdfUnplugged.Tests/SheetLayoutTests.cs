@@ -196,6 +196,17 @@ public class SheetLayoutTests
     }
 
     [Fact]
+    public void Booklet_LandscapePages_StackOnPortraitSheet()
+    {
+        var s = Build(new PrintOptions { Mode = SizingMode.Booklet }, 4, A4L, A4);
+        Assert.False(s[0].Landscape);
+        var it = s[0].Items;
+        Assert.Equal(new[] { 3, 0 }, it.Select(i => i.Page));
+        Assert.True(it[1].Dest.Y > it[0].Dest.Y);           // second page below the first
+        Near(595, it[0].Dest.Width);                          // full sheet width used
+    }
+
+    [Fact]
     public void Booklet_BindingRight_Swaps()
     {
         var s = Build(new PrintOptions { Mode = SizingMode.Booklet, BindingRight = true }, 4, A4, A4);
