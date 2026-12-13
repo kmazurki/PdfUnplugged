@@ -462,7 +462,12 @@ sealed class PrintWindow : Window
             _rows.Value = r;
         };
         _rangeText.TextChanged += (_, _) => Changed();
-        _mediaType.SelectionChanged += (_, _) => { if (!_loading) Changed(); };
+        _mediaType.SelectionChanged += (_, _) =>
+        {
+            if (_loading) return;
+            _o.MediaType = _mediaType.SelectedItem as string; // kept at once, so a list refresh can't drop the pick
+            Changed();
+        };
         _printer.SelectionChanged += async (_, _) => { if (!_loading) await PrinterChanged(); };
         _props.Click += async (_, _) =>
         {
@@ -752,7 +757,7 @@ sealed class PrintWindow : Window
             case "actual": _actual.IsChecked = true; break;
             case "range": _range.IsChecked = true; _rangeText.Text = v; break;
             case "sheet": _previewIndex = int.Parse(v) - 1; break;
-            case "printer": _printer.SelectedItem = v; await PrinterChanged(); break;
+            case "printer": _printer.SelectedItem = v; await PrinterChanged(force: true); break;
             case "landscape": _oLandscape.IsChecked = true; break;
             case "help": _ = Ui.Message(this, HelpText, "Print Help"); break;
             case "fit": _fit.IsChecked = true; break;
