@@ -6,7 +6,7 @@ Outputs go to dist/; win-x64 also gets a setup.exe when Inno Setup 6 is installe
 macOS builds get PDFium 151 (the newest build that still runs on macOS 12 Monterey), and every
 Mach-O file is checked to require macOS 12.0 or older.
 """
-import io, os, shutil, tempfile, struct, subprocess, sys, tarfile, urllib.request, zipfile
+import base64, hashlib, io, os, shutil, tempfile, struct, subprocess, sys, tarfile, urllib.request, zipfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 APP = "PDF Unplugged"
@@ -14,6 +14,8 @@ EXE = "PdfUnplugged"
 VERSION = "1.1.0"
 MAC_MIN = (12, 0)
 MAC_PDFIUM = "151.0.7920"
+# SHA-512 of that .nupkg, as published in nuget.org's catalog (packageHash, base64). Bump both together.
+MAC_PDFIUM_SHA512 = "E8R+FMHgsuKICxc7WOTPTWyINtpIwqElpDo9K/sYQqt35SwXkg5vFqMpoxi0BOgQZksUrS6Uqn/XCeirN0+CVg=="
 DEBUG_ONLY = ("mscordaccore", "mscordbi", "Microsoft.DiaSymReader", "createdump", "libmscordaccore", "libmscordbi")
 
 # Intermediate output stays outside the repo: OneDrive (where the repo lives) locks files it is syncing.
@@ -146,7 +148,13 @@ def mac_pdfium(rid):
     if not os.path.exists(pkg):
         url = f"https://api.nuget.org/v3-flatcontainer/bblanchon.pdfium.macos/{MAC_PDFIUM}/bblanchon.pdfium.macos.{MAC_PDFIUM}.nupkg"
         print("+ download", url, flush=True)
-        urllib.request.urlretrieve(url, pkg)
+        urllib.request.urlretrieve(url, pkg + ".part")
+        os.replace(pkg + ".part", pkg)
+    with open(pkg, "rb") as f:
+        actual = base64.b64encode(hashlib.sha512(f.read()).digest()).decode()
+    if actual != MAC_PDFIUM_SHA512:
+        os.remove(pkg)  # never reuse a bad copy
+        raise SystemExit(f"PDFium for macOS failed its checksum (got SHA-512 {actual}); refusing to package it.")
     with zipfile.ZipFile(pkg) as z:
         return z.read(f"runtimes/{rid}/native/libpdfium.dylib")
 
