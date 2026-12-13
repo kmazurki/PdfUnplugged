@@ -65,8 +65,9 @@ sealed class Sidebar : DockPanel
             if (_contents.SelectedItem is OutlineItem { Page: >= 0 } it) _view.GoToPage(it.Page);
         };
 
-        _pagesTab.Click += (_, _) => Show(contents: false);
-        _contentsTab.Click += (_, _) => Show(contents: true);
+        // A tab the user picks is remembered and used for the next documents too.
+        _pagesTab.Click += (_, _) => Choose(contents: false);
+        _contentsTab.Click += (_, _) => Choose(contents: true);
         _view.PageChanged += (_, _) => SyncToView();
         Show(contents: false);
     }
@@ -76,6 +77,13 @@ sealed class Sidebar : DockPanel
         Content = text, HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Center,
         Padding = new Thickness(0, 4), Margin = new Thickness(1, 0),
     };
+
+    /// <summary>The user picks a tab: show it and remember the choice.</summary>
+    internal void Choose(bool contents)
+    {
+        App.Settings.SidebarContents = contents;
+        Show(contents);
+    }
 
     void Show(bool contents)
     {
@@ -96,8 +104,9 @@ sealed class Sidebar : DockPanel
         _contents.ItemsSource = outline;
         _syncing = false;
         _tabs.IsVisible = outline.Count > 0; // just thumbnails: no tabs needed
-        // Documents with a table of contents open on it; others on the thumbnails.
-        Show(contents: outline.Count > 0);
+        // Thumbnails unless the user last chose the contents and this document has one. A document
+        // without contents leaves that choice alone, so the next one with contents opens on them again.
+        Show(contents: outline.Count > 0 && App.Settings.SidebarContents);
     }
 
     void SyncToView()

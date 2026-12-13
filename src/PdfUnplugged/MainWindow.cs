@@ -302,6 +302,7 @@ sealed class MainWindow : Window
             case "next": _find.Step(+1); break;
             case "wait": await Task.Delay(int.Parse(arg)); break;
             case "sidebar": ToggleSidebar(); await Task.Delay(500); break;
+            case "tab": _sidebar.Choose(contents: arg == "contents"); await Task.Delay(300); break;
             case "max": WindowState = WindowState.Maximized; await Task.Delay(1500); break;
             case "end": _view.ScrollBy(0, 1e9); break;
             case "scroll": // scroll:x/y in DIPs from the top-left; renders settle before the next step

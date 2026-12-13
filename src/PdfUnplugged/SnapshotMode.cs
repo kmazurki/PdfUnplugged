@@ -41,6 +41,7 @@ static class SnapshotMode
         Save(Topmost(shot), target);
         var me = System.Diagnostics.Process.GetCurrentProcess();
         Console.Error.WriteLine($"SNAPSHOT MEMORY: peak working set {me.PeakWorkingSet64 >> 20} MB, now {me.WorkingSet64 >> 20} MB, managed {GC.GetTotalMemory(false) >> 20} MB");
+        App.Settings.Save(); // writes only when a test named its own file (PDFUNPLUGGED_SETTINGS)
         Dispatcher.UIThread.Post(() => Environment.Exit(0));
     }
 

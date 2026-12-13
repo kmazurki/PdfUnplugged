@@ -15,6 +15,8 @@ public sealed class AppSettings
     public string? LastFolder { get; set; }
     /// <summary>Whether the page/contents bar on the left is shown.</summary>
     public bool Sidebar { get; set; } = true;
+    /// <summary>Whether the bar opens on the table of contents (when the document has one) instead of page thumbnails.</summary>
+    public bool SidebarContents { get; set; }
     /// <summary>Per printer: paper name and margins (points) chosen in Page Setup.</summary>
     public Dictionary<string, PageSetup> PageSetups { get; set; } = new();
     /// <summary>Per printer: driver options chosen in Properties (macOS/Linux).</summary>
