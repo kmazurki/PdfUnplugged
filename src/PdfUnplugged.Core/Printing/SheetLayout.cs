@@ -76,7 +76,15 @@ public static class SheetLayout
         {
             var ps = pageSize(p);
             bool land = AutoLandscape(o.Orientation, ps);
-            var (size, pr) = Orientate(paper, printable, land);
+            var (sheetPaper, sheetPr) = (paper, printable);
+            if (o.PaperSourceByPdfSize)
+            {
+                // Each page gets paper of its own size; the printer picks the tray holding it.
+                sheetPaper = new SizeF(Math.Min(ps.Width, ps.Height), Math.Max(ps.Width, ps.Height));
+                sheetPr = RectangleF.FromLTRB(printable.Left, printable.Top,
+                    sheetPaper.Width - (paper.Width - printable.Right), sheetPaper.Height - (paper.Height - printable.Bottom));
+            }
+            var (size, pr) = Orientate(sheetPaper, sheetPr, land);
             float fit = FitScale(ps, pr.Size);
             float s = o.Fit switch
             {

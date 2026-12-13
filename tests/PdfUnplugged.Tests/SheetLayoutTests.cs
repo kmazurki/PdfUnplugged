@@ -210,6 +210,16 @@ public class SheetLayoutTests
     }
 
     [Fact]
+    public void PaperSourceByPdfSize_SheetMatchesEachPage()
+    {
+        var o = new PrintOptions { PaperSourceByPdfSize = true, Fit = FitMode.Actual };
+        var s = SheetLayout.Build(o, 2, i => i == 0 ? new SizeF(420, 595) : Letter, A4, new RectangleF(10, 10, 575, 822));
+        Assert.Equal(new SizeF(420, 595), s[0].Size);
+        Assert.Equal(Letter, s[1].Size);
+        Near(0, s[0].Items[0].Dest.X); // actual size, centred on its own paper
+    }
+
+    [Fact]
     public void EmptySelection_NoSheets()
         => Assert.Empty(Build(new PrintOptions { Scope = PageScope.Range, RangeText = "99" }, 5, A4, A4));
 }
