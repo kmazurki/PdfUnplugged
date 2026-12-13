@@ -382,7 +382,7 @@ sealed class PrintWindow : Window
         _o.Grayscale = _gray.IsChecked == true;
         _o.SaveInk = _saveInk.IsChecked == true;
         _o.Scope = _current.IsChecked == true ? PageScope.Current : _range.IsChecked == true ? PageScope.Range : PageScope.All;
-        _o.RangeText = (_rangeText.Text ?? "").Replace(" ", "");
+        _o.RangeText = (_rangeText.Text ?? "").Trim(); // spaces between numbers must not merge "1 3" into 13
         _o.Subset = (PageSubset)Math.Max(0, _subset.SelectedIndex);
         _o.Reverse = _reverse.IsChecked == true;
         _o.Fit = _actual.IsChecked == true ? FitMode.Actual : _shrink.IsChecked == true ? FitMode.ShrinkOversized : _custom.IsChecked == true ? FitMode.Custom : FitMode.Fit;

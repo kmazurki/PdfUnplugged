@@ -32,6 +32,10 @@ public static class PageSelector
     /// Out-of-range numbers are dropped, spans are clamped. Returns false when the text has
     /// a token that is not a number/span or when nothing printable remains.
     /// </summary>
+    /// <summary>Digits only: no sign, no inner spaces ("1--3", "+3" and "1 3" are typos, not page numbers).</summary>
+    static bool Num(string s, out int n) =>
+        int.TryParse(s, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out n);
+
     public static bool TryParse(string? text, int pageCount, out List<int> pages)
     {
         pages = new();
@@ -44,7 +48,7 @@ public static class PageSelector
             int dash = tok.IndexOf('-');
             if (dash < 0)
             {
-                if (!int.TryParse(tok, out int n)) { valid = false; continue; }
+                if (!Num(tok, out int n)) { valid = false; continue; }
                 if (n >= 1 && n <= pageCount) pages.Add(n - 1);
                 continue;
             }
@@ -52,8 +56,8 @@ public static class PageSelector
             var left = tok[..dash].Trim();
             var right = tok[(dash + 1)..].Trim();
             int a = 1, b = pageCount;
-            if ((left.Length > 0 && !int.TryParse(left, out a)) ||
-                (right.Length > 0 && !int.TryParse(right, out b)) ||
+            if ((left.Length > 0 && !Num(left, out a)) ||
+                (right.Length > 0 && !Num(right, out b)) ||
                 (left.Length == 0 && right.Length == 0))
             {
                 valid = false;

@@ -57,4 +57,19 @@ public class PageSelectorTests
     [Fact]
     public void Current_OutOfRange_IsEmpty()
         => Assert.Empty(PageSelector.Select(new PrintOptions { Scope = PageScope.Current, CurrentPage = 12 }, 10));
+
+    [Theory]
+    [InlineData("1 3")]
+    [InlineData("1--3")]
+    [InlineData("-+2")]
+    [InlineData("+3")]
+    public void TryParse_Typos_AreRejectedNotGuessed(string text)
+        => Assert.False(PageSelector.TryParse(text, 20, out _));
+
+    [Fact]
+    public void TryParse_SpacesAroundNumbersAndDashes_AreFine()
+    {
+        Assert.True(PageSelector.TryParse(" 1 - 3 , 7 ", 10, out var pages));
+        Assert.Equal(new[] { 0, 1, 2, 6 }, pages);
+    }
 }
