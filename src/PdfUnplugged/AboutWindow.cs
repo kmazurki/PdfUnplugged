@@ -65,8 +65,7 @@ static class AboutWindow
             {
                 Para("A PDF reader that reads PDFs. It doesn't summarise, chat, suggest, sync, or phone home."),
                 credits,
-                Para("Yes, we see the irony: an AI built the reader that keeps AI away from your documents. " +
-                     "It clocked out when the code was done, so none of it ships with the app."),
+                Para("Ironic, isn't it?"),
                 new Border { Height = 1, Background = Rule, Margin = new Thickness(0, 6, 0, 2) },
                 new TextBlock { Text = "BUILT WITH", FontSize = 11, FontWeight = FontWeight.SemiBold, Foreground = Muted, LetterSpacing = 0.8 },
                 Components(("PDFium", "PDF rendering", "BSD-3-Clause"),
