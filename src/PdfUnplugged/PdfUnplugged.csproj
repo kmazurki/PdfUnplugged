@@ -31,5 +31,6 @@
   </ItemGroup>
   <ItemGroup>
     <AvaloniaResource Include="Assets\**" />
+    <EmbeddedResource Include="..\..\LICENSE" LogicalName="LICENSE" />
   </ItemGroup>
 </Project>

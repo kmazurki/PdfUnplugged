@@ -281,15 +281,7 @@ sealed class MainWindow : Window
         await dlg.ShowDialog(this);
     }
 
-    Task ShowAbout() => Ui.Message(this,
-        $"{App.ProductName} {typeof(App).Assembly.GetName().Version?.ToString(3)}\n\n{App.Tagline}\n\n" +
-        "A PDF reader that reads PDFs. It doesn't summarise, chat, suggest, sync, or phone home.\n\n" +
-        $"Made by {App.Author}. Every line of its code was written by an AI (Claude, by Anthropic), and proudly so.\n" +
-        "Yes, we see the irony: an AI built the reader that keeps AI away from your documents. " +
-        "It clocked out when the code was done, so none of it ships with the app.\n\n" +
-        "Free software under the MIT License. " +
-        "PDF rendering by PDFium (BSD-3-Clause, © The PDFium Authors). UI by Avalonia (MIT).",
-        "About " + App.ProductName);
+    Task ShowAbout() => AboutWindow.Show(this);
 
     /// <summary>Scripted steps for <see cref="SnapshotMode"/>. Returns a window to capture instead of this one.</summary>
     internal async Task<Window?> RunSnapshotStep(string cmd, string arg)
@@ -312,6 +304,7 @@ sealed class MainWindow : Window
                 break;
             case "password": _snapshotPassword = arg; break;
             case "open": OpenFile(arg); await Task.Delay(800); break;
+            case "about" when arg == "licence": _ = AboutWindow.ShowLicence(this); await Task.Delay(800); return null;
             case "about": _ = ShowAbout(); await Task.Delay(800); return null; // captured as the topmost owned window
             case "print":
                 if (_doc == null) return null;
