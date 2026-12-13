@@ -108,4 +108,33 @@ public class PdfDocTests
         var path = Path.GetTempFileName();
         Assert.Throws<PdfOpenException>(() => PdfDoc.Open(path));
     }
+
+    [Theory]
+    [InlineData(0, 0)]
+    [InlineData(90, 0)]
+    [InlineData(180, 0)]
+    [InlineData(270, 0)]
+    [InlineData(0, 100)]
+    [InlineData(90, 100)]
+    public void Find_HighlightCoversRenderedText_OnRotatedAndOffsetPages(int rotate, int origin)
+    {
+        using var d = PdfDoc.Open(TestPdf.CreateFull(1, rotate, origin));
+        var size = d.PageSize(0);
+        var hit = Assert.Single(d.Find("Hello page 1", matchCase: false));
+        var r = hit.Rects.Aggregate(RectangleF.Union);
+        Assert.True(r.Left >= 0 && r.Top >= 0 && r.Right <= size.Width && r.Bottom <= size.Height, $"rect {r} outside page {size}");
+
+        // Rendered at 1 px per point: the highlight must cover most of the dark (text) pixels.
+        var img = d.Render(0, (int)size.Width, (int)size.Height);
+        int dark = 0, inside = 0;
+        for (int y = 0; y < img.Height; y++)
+            for (int x = 0; x < img.Width; x++)
+                if (img.GetPixel(x, y).GetBrightness() < 0.5f)
+                {
+                    dark++;
+                    if (RectangleF.Inflate(r, 2, 2).Contains(x + 0.5f, y + 0.5f)) inside++;
+                }
+        Assert.True(dark > 50, "no text rendered");
+        Assert.True(inside > dark * 0.9, $"only {inside} of {dark} text pixels inside highlight {r}");
+    }
 }

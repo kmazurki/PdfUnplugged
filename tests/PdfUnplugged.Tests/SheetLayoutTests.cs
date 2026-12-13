@@ -243,4 +243,31 @@ public class SheetLayoutTests
     [Fact]
     public void EmptySelection_NoSheets()
         => Assert.Empty(Build(new PrintOptions { Scope = PageScope.Range, RangeText = "99" }, 5, A4, A4));
+
+    static readonly SizeF A3 = new(842, 1191);
+
+    [Fact]
+    public void ScaleText_FitA3OnA4_Is71Percent()
+        => Assert.Equal("71%", SheetLayout.ScaleText(Build(new PrintOptions { Fit = FitMode.Fit }, 1, A3, A4)));
+
+    [Fact]
+    public void ScaleText_ActualSize_Is100Percent()
+        => Assert.Equal("100%", SheetLayout.ScaleText(Build(new PrintOptions { Fit = FitMode.Actual }, 2, A3, A4)));
+
+    [Fact]
+    public void ScaleText_ShrinkMixedSizes_ShowsRange()
+    {
+        var s = SheetLayout.Build(new PrintOptions { Fit = FitMode.ShrinkOversized }, 2, i => i == 0 ? A4 : A3, A4, Full(A4));
+        Assert.Equal("71–100%", SheetLayout.ScaleText(s));
+    }
+
+    [Fact]
+    public void ScaleText_TwoUp_ShowsReducedScale()
+    {
+        var o = new PrintOptions { Mode = SizingMode.Multiple, MultiCols = 2, MultiRows = 1 };
+        Assert.Equal("70%", SheetLayout.ScaleText(Build(o, 2, A4, A4))); // cell 842/2 = 421 minus 3pt each side: 415 / 595 = 69.7%
+    }
+
+    [Fact]
+    public void ScaleText_NoSheets_IsNull() => Assert.Null(SheetLayout.ScaleText([]));
 }

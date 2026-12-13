@@ -44,6 +44,16 @@ public static class SheetLayout
     }
 
     /// <summary>Sheet size and printable rectangle for the requested orientation.</summary>
+    /// <summary>How large pages print relative to their original size: "71%", or "48–100%" when pages differ.</summary>
+    public static string? ScaleText(IReadOnlyList<Sheet> sheets)
+    {
+        var scales = sheets.SelectMany(s => s.Items).Where(p => p.SourceClip.Width > 0)
+            .Select(p => (int)Math.Round(p.Dest.Width / p.SourceClip.Width * 100, MidpointRounding.AwayFromZero)).ToList();
+        if (scales.Count == 0) return null;
+        int lo = scales.Min(), hi = scales.Max();
+        return lo == hi ? $"{lo}%" : $"{lo}–{hi}%";
+    }
+
     public static (SizeF Size, RectangleF Printable) Orientate(SizeF paper, RectangleF pr, bool landscape)
     {
         if (!landscape) return (paper, pr);

@@ -200,7 +200,16 @@ public sealed class PdfDoc : IDisposable
                 var tp = fpdf_text.FPDFTextLoadPage(page);
                 try
                 {
-                    float pageH = _sizes[p].Height;
+                    // PDFium maps PDF user space (bottom-up, any origin, /Rotate) to the displayed page.
+                    // It returns whole device units, so map onto a 64x canvas and scale back for sub-point accuracy.
+                    const int K = 64;
+                    int w = (int)Math.Round(_sizes[p].Width * K), h = (int)Math.Round(_sizes[p].Height * K);
+                    PointF ToView(double x, double y)
+                    {
+                        int dx = 0, dy = 0;
+                        fpdfview.FPDF_PageToDevice(page, 0, 0, w, h, 0, x, y, ref dx, ref dy);
+                        return new PointF(dx / (float)K, dy / (float)K);
+                    }
                     foreach (int s in starts)
                     {
                         int rc = fpdf_text.FPDFTextCountRects(tp, s, query.Length);
@@ -209,8 +218,9 @@ public sealed class PdfDoc : IDisposable
                         {
                             double l = 0, t = 0, rr = 0, b = 0;
                             fpdf_text.FPDFTextGetRect(tp, r, ref l, ref t, ref rr, ref b);
-                            // PDF space is bottom-up; flip to top-left origin.
-                            rects[r] = RectangleF.FromLTRB((float)l, pageH - (float)t, (float)rr, pageH - (float)b);
+                            var a = ToView(l, t);
+                            var c = ToView(rr, b);
+                            rects[r] = RectangleF.FromLTRB(Math.Min(a.X, c.X), Math.Min(a.Y, c.Y), Math.Max(a.X, c.X), Math.Max(a.Y, c.Y));
                         }
                         hits.Add(new SearchHit(p, rects));
                     }
