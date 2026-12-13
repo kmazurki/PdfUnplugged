@@ -197,9 +197,14 @@ def package_windows(rid):
     if not iscc:
         print("  note: Inno Setup 6 not found (winget install JRSoftware.InnoSetup) - installer skipped")
         return out, target
-    run(iscc, "/Q", f"/DVersion={VERSION}", f"/DSourceDir={out}", f"/DOutputDir={DIST}",
+    # Compile outside the (OneDrive-synced) repo: sync/antivirus can lock the fresh .exe while ISCC stamps it.
+    staging = os.path.join(OUT, "setup")
+    os.makedirs(staging, exist_ok=True)
+    name = f"PdfUnplugged-{VERSION}-{rid}-setup.exe"
+    run(iscc, "/Q", f"/DVersion={VERSION}", f"/DSourceDir={out}", f"/DOutputDir={staging}",
         os.path.join(ROOT, "build", "windows", "installer.iss"))
-    return out, os.path.join(DIST, f"PdfUnplugged-{VERSION}-{rid}-setup.exe")
+    shutil.copyfile(os.path.join(staging, name), os.path.join(DIST, name))
+    return out, os.path.join(DIST, name)
 
 
 def package_linux(rid):
