@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using System.Text;
 
 namespace PdfUnplugged.Tests;
@@ -6,7 +7,13 @@ namespace PdfUnplugged.Tests;
 public static class TestPdf
 {
     /// <summary>A PDF whose page i (0-based) says "Hello page {i+1}". Pages in <paramref name="landscape"/> are 842x595.</summary>
-    public static string Create(int pages = 3, params int[] landscape)
+    public static string Create(int pages = 3, params int[] landscape) => CreateRotated(pages, 0, landscape);
+
+    /// <summary>Like Create, with /Rotate on every page.</summary>
+    public static string CreateRotated(int pages, int rotate, params int[] landscape) => CreateFull(pages, rotate, 0, landscape);
+
+    /// <summary>Full control: rotation and a media box whose origin is (origin, origin).</summary>
+    public static string CreateFull(int pages, int rotate, int origin, params int[] landscape)
     {
         var objs = new List<string>
         {
@@ -18,10 +25,10 @@ public static class TestPdf
         for (int i = 0; i < pages; i++)
         {
             bool land = landscape.Contains(i);
-            string text = $"BT /F1 24 Tf 72 {(land ? 500 : 750)} Td (Hello page {i + 1}) Tj ET";
+            string text = $"BT /F1 24 Tf {72 + origin} {(land ? 500 : 750) + origin} Td (Hello page {i + 1}) Tj ET";
             objs.Add($"<< /Length {text.Length} >>\nstream\n{text}\nendstream");
             int contentId = objs.Count;
-            objs.Add($"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 {(land ? "842 595" : "595 842")}] " +
+            objs.Add($"<< /Type /Page /Parent 2 0 R /Rotate {rotate} /MediaBox [{origin} {origin} {(land ? 842 : 595) + origin} {(land ? 595 : 842) + origin}] " +
                      $"/Resources << /Font << /F1 3 0 R >> >> /Contents {contentId} 0 R >>");
             kids.Add(objs.Count);
         }
@@ -29,7 +36,7 @@ public static class TestPdf
         return Write(objs);
     }
 
-    static string Write(List<string> objs)
+    static string Write(List<string> objs, string? trailerExtra = null)
     {
         var sb = new StringBuilder("%PDF-1.4\n");
         var offsets = new List<int>();
@@ -41,10 +48,10 @@ public static class TestPdf
         int xref = sb.Length;
         sb.Append($"xref\n0 {objs.Count + 1}\n0000000000 65535 f \n");
         foreach (var o in offsets) sb.Append($"{o:D10} 00000 n \n");
-        sb.Append($"trailer\n<< /Size {objs.Count + 1} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n");
+        sb.Append($"trailer\n<< /Size {objs.Count + 1} /Root 1 0 R{trailerExtra} >>\nstartxref\n{xref}\n%%EOF\n");
 
         var path = Path.Combine(Path.GetTempPath(), $"pdfunplugged-test-{Guid.NewGuid():N}.pdf");
-        File.WriteAllBytes(path, Encoding.ASCII.GetBytes(sb.ToString()));
+        File.WriteAllBytes(path, Encoding.Latin1.GetBytes(sb.ToString()));
         return path;
     }
 
@@ -59,5 +66,59 @@ public static class TestPdf
             $"<< /Length {draw.Length} >>\nstream\n{draw}\nendstream",
             "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 3 0 R >>",
         });
+    }
+
+    static readonly byte[] Pad =
+    {
+        0x28, 0xBF, 0x4E, 0x5E, 0x4E, 0x75, 0x8A, 0x41, 0x64, 0x00, 0x4E, 0x56, 0xFF, 0xFA, 0x01, 0x08,
+        0x2E, 0x2E, 0x00, 0xB6, 0xD0, 0x68, 0x3E, 0x80, 0x2F, 0x0C, 0xA9, 0xFE, 0x64, 0x53, 0x69, 0x7A,
+    };
+
+    static byte[] Padded(string pw) => Encoding.Latin1.GetBytes(pw).Concat(Pad).Take(32).ToArray();
+
+    static byte[] Rc4(byte[] key, byte[] data)
+    {
+        var S = Enumerable.Range(0, 256).Select(i => (byte)i).ToArray();
+        for (int i = 0, j = 0; i < 256; i++)
+        {
+            j = (j + S[i] + key[i % key.Length]) & 255;
+            (S[i], S[j]) = (S[j], S[i]);
+        }
+        var o = new byte[data.Length];
+        for (int k = 0, i = 0, j = 0; k < data.Length; k++)
+        {
+            i = (i + 1) & 255;
+            j = (j + S[i]) & 255;
+            (S[i], S[j]) = (S[j], S[i]);
+            o[k] = (byte)(data[k] ^ S[(S[i] + S[j]) & 255]);
+        }
+        return o;
+    }
+
+    static string Hex(byte[] b) => Convert.ToHexString(b);
+
+    /// <summary>One-page PDF encrypted with the standard security handler (RC4 40-bit, revision 2).</summary>
+    public static string CreateEncrypted(string userPassword)
+    {
+        var id = Enumerable.Range(1, 16).Select(i => (byte)(i * 7)).ToArray();
+        int P = -44;
+        var oKey = MD5.HashData(Padded("owner-" + userPassword)).Take(5).ToArray();
+        var O = Rc4(oKey, Padded(userPassword));
+        var key = MD5.HashData(Padded(userPassword).Concat(O).Concat(BitConverter.GetBytes(P)).Concat(id).ToArray()).Take(5).ToArray();
+        var U = Rc4(key, Pad);
+
+        const string text = "BT /F1 24 Tf 72 750 Td (Secret page) Tj ET";
+        var objKey = MD5.HashData(key.Concat(new byte[] { 4, 0, 0, 0, 0 }).ToArray()).Take(10).ToArray();
+        var enc = Encoding.Latin1.GetString(Rc4(objKey, Encoding.Latin1.GetBytes(text)));
+
+        return Write(new List<string>
+        {
+            "<< /Type /Catalog /Pages 2 0 R >>",
+            "<< /Type /Pages /Kids [5 0 R] /Count 1 >>",
+            "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+            $"<< /Length {text.Length} >>\nstream\n{enc}\nendstream",
+            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R >> >> /Contents 4 0 R >>",
+            $"<< /Filter /Standard /V 1 /R 2 /O <{Hex(O)}> /U <{Hex(U)}> /P {P} >>",
+        }, $" /Encrypt 6 0 R /ID [<{Hex(id)}> <{Hex(id)}>]");
     }
 }

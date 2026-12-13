@@ -1,5 +1,5 @@
 using System.Drawing;
-using System.Drawing.Imaging;
+using System.Runtime.InteropServices;
 using PDFiumCore;
 
 namespace PdfUnplugged.Core;
@@ -12,31 +12,65 @@ public sealed class PdfOpenException(string message, bool needsPassword = false)
 /// <summary>A search match: rectangles in PDF points, top-left page origin.</summary>
 public sealed record SearchHit(int Page, RectangleF[] Rects);
 
-/// <summary>Thin, thread-safe wrapper over PDFium. PDFium is not re-entrant, so every call holds one global lock.</summary>
+public readonly record struct Bgra(byte B, byte G, byte R, byte A)
+{
+    public float GetBrightness() => (Math.Max(R, Math.Max(G, B)) + Math.Min(R, Math.Min(G, B))) / 510f;
+    public override string ToString() => $"#{R:X2}{G:X2}{B:X2}";
+}
+
+/// <summary>A rendered page: 32-bit BGRA, premultiplied, opaque (white background).</summary>
+public sealed record RenderedImage(int Width, int Height, int Stride, byte[] Pixels)
+{
+    public Bgra GetPixel(int x, int y)
+    {
+        int i = y * Stride + x * 4;
+        return new Bgra(Pixels[i], Pixels[i + 1], Pixels[i + 2], Pixels[i + 3]);
+    }
+}
+
+/// <summary>Thin wrapper over PDFium. PDFium is not re-entrant, so every call holds one global lock.</summary>
 public sealed class PdfDoc : IDisposable
 {
-    static readonly object Gate = new();
+    internal static readonly object Gate = new();
     static bool _initialised;
 
-    const int FPDF_ANNOT = 0x01, FPDF_LCD_TEXT = 0x02, FPDF_GRAYSCALE = 0x08, FPDF_PRINTING = 0x800;
-    const int FPDFBitmap_BGRA = 4;
+    internal const int FPDF_ANNOT = 0x01, FPDF_LCD_TEXT = 0x02, FPDF_GRAYSCALE = 0x08, FPDF_PRINTING = 0x800;
+    internal const int FPDFBitmap_Gray = 1, FPDFBitmap_BGRA = 4;
 
     FpdfDocumentT? _doc;
-    readonly SizeF[] _sizes;
-    readonly string?[] _textCache;
+    SizeF[] _sizes;
+    string?[] _textCache;
 
-    public string Path { get; }
+    /// <summary>File the document came from; null for documents built in memory.</summary>
+    public string? Path { get; }
     public int PageCount => _sizes.Length;
 
-    PdfDoc(string path, FpdfDocumentT doc, SizeF[] sizes)
+    internal PdfDoc(string? path, FpdfDocumentT doc)
     {
         Path = path;
         _doc = doc;
+        _sizes = Array.Empty<SizeF>();
+        _textCache = Array.Empty<string?>();
+        RefreshSizes();
+    }
+
+    internal FpdfDocumentT Handle => _doc ?? throw new ObjectDisposedException(nameof(PdfDoc));
+
+    void RefreshSizes()
+    {
+        int n = fpdfview.FPDF_GetPageCount(Handle);
+        var sizes = new SizeF[Math.Max(0, n)];
+        for (int i = 0; i < sizes.Length; i++)
+        {
+            double w = 0, h = 0;
+            fpdfview.FPDF_GetPageSizeByIndex(Handle, i, ref w, ref h);
+            sizes[i] = new SizeF((float)w, (float)h);
+        }
         _sizes = sizes;
         _textCache = new string?[sizes.Length];
     }
 
-    static void EnsureInit()
+    internal static void EnsureInit()
     {
         if (_initialised) return;
         fpdfview.FPDF_InitLibrary();
@@ -59,25 +93,16 @@ public sealed class PdfDoc : IDisposable
                 {
                     2 => "The file could not be found or opened.",
                     3 => "This is not a PDF file, or the file is damaged.",
-                    4 => "This PDF is password protected.",
                     5 => "This PDF uses an unsupported security handler.",
                     _ => "The file could not be opened as a PDF.",
                 });
             }
-            int n = fpdfview.FPDF_GetPageCount(doc);
-            if (n <= 0)
+            if (fpdfview.FPDF_GetPageCount(doc) <= 0)
             {
                 fpdfview.FPDF_CloseDocument(doc);
                 throw new PdfOpenException("This PDF has no pages.");
             }
-            var sizes = new SizeF[n];
-            for (int i = 0; i < n; i++)
-            {
-                double w = 0, h = 0;
-                fpdfview.FPDF_GetPageSizeByIndex(doc, i, ref w, ref h);
-                sizes[i] = new SizeF((float)w, (float)h);
-            }
-            return new PdfDoc(path, doc, sizes);
+            return new PdfDoc(path, doc);
         }
     }
 
@@ -85,30 +110,30 @@ public sealed class PdfDoc : IDisposable
     public SizeF PageSize(int index) => _sizes[index];
 
     /// <summary>Renders the whole page scaled to pxWidth x pxHeight.</summary>
-    public Bitmap Render(int index, int pxWidth, int pxHeight, bool grayscale = false, bool forPrint = false)
+    public RenderedImage Render(int index, int pxWidth, int pxHeight, bool grayscale = false, bool forPrint = false)
         => RenderRegion(index, pxWidth, pxHeight, 0, 0, pxWidth, pxHeight, grayscale, forPrint);
 
     /// <summary>
     /// Renders part of a page. The full page is laid out at fullW x fullH pixels and the
-    /// bitmap (bmpW x bmpH) shows the window starting at (offX, offY) of that layout.
+    /// image (bmpW x bmpH) shows the window starting at (offX, offY) of that layout.
     /// </summary>
-    public Bitmap RenderRegion(int index, int fullW, int fullH, int offX, int offY, int bmpW, int bmpH,
+    public RenderedImage RenderRegion(int index, int fullW, int fullH, int offX, int offY, int bmpW, int bmpH,
         bool grayscale = false, bool forPrint = false)
     {
         bmpW = Math.Max(1, bmpW);
         bmpH = Math.Max(1, bmpH);
-        var bmp = new Bitmap(bmpW, bmpH, PixelFormat.Format32bppArgb);
-        var data = bmp.LockBits(new Rectangle(0, 0, bmpW, bmpH), ImageLockMode.ReadWrite, PixelFormat.Format32bppArgb);
+        int stride = bmpW * 4;
+        var pixels = new byte[(long)stride * bmpH];
+        var pin = GCHandle.Alloc(pixels, GCHandleType.Pinned);
         try
         {
             lock (Gate)
             {
-                var doc = _doc ?? throw new ObjectDisposedException(nameof(PdfDoc));
-                var pb = fpdfview.FPDFBitmapCreateEx(bmpW, bmpH, FPDFBitmap_BGRA, data.Scan0, data.Stride);
+                var pb = fpdfview.FPDFBitmapCreateEx(bmpW, bmpH, FPDFBitmap_BGRA, pin.AddrOfPinnedObject(), stride);
                 try
                 {
                     fpdfview.FPDFBitmapFillRect(pb, 0, 0, bmpW, bmpH, 0xFFFFFFFF);
-                    var page = fpdfview.FPDF_LoadPage(doc, index);
+                    var page = fpdfview.FPDF_LoadPage(Handle, index);
                     try
                     {
                         int flags = FPDF_ANNOT | (grayscale ? FPDF_GRAYSCALE : 0) | (forPrint ? FPDF_PRINTING : FPDF_LCD_TEXT);
@@ -119,8 +144,9 @@ public sealed class PdfDoc : IDisposable
                 finally { fpdfview.FPDFBitmapDestroy(pb); }
             }
         }
-        finally { bmp.UnlockBits(data); }
-        return bmp;
+        finally { pin.Free(); }
+        if (grayscale) ImageOps.ToGray(pixels); // FPDF_GRAYSCALE does not cover every content type
+        return new RenderedImage(bmpW, bmpH, stride, pixels);
     }
 
     /// <summary>Plain text of a page (cached).</summary>
@@ -129,8 +155,7 @@ public sealed class PdfDoc : IDisposable
         if (_textCache[index] is { } cached) return cached;
         lock (Gate)
         {
-            var doc = _doc ?? throw new ObjectDisposedException(nameof(PdfDoc));
-            var page = fpdfview.FPDF_LoadPage(doc, index);
+            var page = fpdfview.FPDF_LoadPage(Handle, index);
             var tp = fpdf_text.FPDFTextLoadPage(page);
             try
             {
@@ -171,8 +196,7 @@ public sealed class PdfDoc : IDisposable
 
             lock (Gate)
             {
-                var doc = _doc ?? throw new ObjectDisposedException(nameof(PdfDoc));
-                var page = fpdfview.FPDF_LoadPage(doc, p);
+                var page = fpdfview.FPDF_LoadPage(Handle, p);
                 var tp = fpdf_text.FPDFTextLoadPage(page);
                 try
                 {
@@ -201,6 +225,52 @@ public sealed class PdfDoc : IDisposable
         return hits;
     }
 
+    // ---------------------------------------------------------------- saving
+
+    [StructLayout(LayoutKind.Sequential)]
+    struct FileWrite
+    {
+        public int Version;
+        public IntPtr WriteBlock;
+    }
+
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    delegate int WriteBlockFn(IntPtr self, IntPtr data, uint size);
+
+    [DllImport("pdfium", CallingConvention = CallingConvention.Cdecl)]
+    static extern int FPDF_SaveAsCopy(IntPtr document, ref FileWrite fileWrite, uint flags);
+
+    /// <summary>Writes the document to <paramref name="path"/>.</summary>
+    public void SaveAs(string path)
+    {
+        using var fs = File.Create(path);
+        var buffer = new byte[64 * 1024];
+        Exception? failure = null;
+        WriteBlockFn fn = (_, data, size) =>
+        {
+            try
+            {
+                long left = size, offset = 0;
+                while (left > 0)
+                {
+                    int chunk = (int)Math.Min(left, buffer.Length);
+                    Marshal.Copy(data + (nint)offset, buffer, 0, chunk);
+                    fs.Write(buffer, 0, chunk);
+                    left -= chunk;
+                    offset += chunk;
+                }
+                return 1;
+            }
+            catch (Exception ex) { failure = ex; return 0; }
+        };
+        var fw = new FileWrite { Version = 1, WriteBlock = Marshal.GetFunctionPointerForDelegate(fn) };
+        int ok;
+        lock (Gate) ok = FPDF_SaveAsCopy(Handle.__Instance, ref fw, 0);
+        GC.KeepAlive(fn);
+        if (failure != null) throw new IOException("Could not write the PDF.", failure);
+        if (ok == 0) throw new IOException("PDFium could not save the document.");
+    }
+
     public void Dispose()
     {
         lock (Gate)
@@ -208,5 +278,26 @@ public sealed class PdfDoc : IDisposable
             if (_doc != null) fpdfview.FPDF_CloseDocument(_doc);
             _doc = null;
         }
+    }
+}
+
+public static class ImageOps
+{
+    /// <summary>In-place BGRA → luminance gray.</summary>
+    public static void ToGray(byte[] bgra)
+    {
+        for (int i = 0; i + 3 < bgra.Length; i += 4)
+        {
+            byte y = (byte)((bgra[i] * 29 + bgra[i + 1] * 150 + bgra[i + 2] * 77) >> 8);
+            bgra[i] = bgra[i + 1] = bgra[i + 2] = y;
+        }
+    }
+
+    /// <summary>In-place "save ink": pulls every colour 55% of the way towards white.</summary>
+    public static void SaveInk(byte[] bgra)
+    {
+        for (int i = 0; i + 3 < bgra.Length; i += 4)
+            for (int c = 0; c < 3; c++)
+                bgra[i + c] = (byte)(255 - (255 - bgra[i + c]) * 45 / 100);
     }
 }

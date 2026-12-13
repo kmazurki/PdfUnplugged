@@ -25,7 +25,7 @@ public class PdfDocTests
     public void Render_ReturnsNonBlankBitmap()
     {
         using var d = PdfDoc.Open(TestPdf.Create(1));
-        using var bmp = d.Render(0, 300, 424);
+        var bmp = d.Render(0, 300, 424);
         Assert.Equal(300, bmp.Width);
         Assert.Equal(424, bmp.Height);
         bool dark = false;
@@ -39,7 +39,7 @@ public class PdfDocTests
     public void Render_Grayscale_HasNoColour()
     {
         using var d = PdfDoc.Open(TestPdf.CreateNoText()); // blue square
-        using var bmp = d.Render(0, 200, 283, grayscale: true);
+        var bmp = d.Render(0, 200, 283, grayscale: true);
         var c = bmp.GetPixel(60, 200);
         Assert.True(Math.Abs(c.R - c.B) < 8 && Math.Abs(c.G - c.B) < 8, $"pixel {c}");
     }
@@ -70,6 +70,28 @@ public class PdfDocTests
     {
         using var d = PdfDoc.Open(TestPdf.CreateNoText());
         Assert.Empty(d.Find("anything", false));
+    }
+
+    [Fact]
+    public void RenderRegion_OffsetShowsLowerPart()
+    {
+        using var d = PdfDoc.Open(TestPdf.CreateNoText()); // blue square at 100..300pt from left, 542..742pt from top
+        var full = d.Render(0, 595, 842);
+        var part = d.RenderRegion(0, 595, 842, 0, 500, 595, 342);
+        Assert.Equal(full.GetPixel(150, 600), part.GetPixel(150, 100));
+    }
+
+    [Fact]
+    public void Open_WithPassword_Works_AndWrongPasswordFlagsNeedsPassword()
+    {
+        var path = TestPdf.CreateEncrypted("secret");
+        var ex = Assert.Throws<PdfOpenException>(() => PdfDoc.Open(path));
+        Assert.True(ex.NeedsPassword);
+        var ex2 = Assert.Throws<PdfOpenException>(() => PdfDoc.Open(path, "nope"));
+        Assert.True(ex2.NeedsPassword);
+        using var d = PdfDoc.Open(path, "secret");
+        Assert.Equal(1, d.PageCount);
+        Assert.Contains("Secret page", d.PageText(0));
     }
 
     [Fact]
