@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Krzysztof Mazurkiewicz
+# SPDX-License-Identifier: MIT
 """Builds release packages for PDF Unplugged.
 
     python build/package.py [win-x64 linux-x64 osx-x64 osx-arm64]
@@ -51,6 +53,7 @@ def publish(rid):
         if name.endswith((".pdb", ".dbg", ".dwarf")) or name.startswith(DEBUG_ONLY):
             os.remove(os.path.join(out, name))
     write_notices(out, rid)
+    shutil.copyfile(os.path.join(ROOT, "LICENSE"), os.path.join(out, "LICENSE.txt"))
     return out
 
 

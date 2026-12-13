@@ -16,3 +16,6 @@ Two ways to get it on Windows 10/11 (64-bit). Pick one:
      Look for another app on this PC > pick PdfUnplugged.exe > Always.
 
 Either way, settings (window size, page setup) live in %AppData%\PdfUnplugged\settings.json.
+
+Licence: PDF Unplugged is free software under the MIT License (LICENSE.txt).
+Third-party components and their licences: THIRD-PARTY-NOTICES.txt.

@@ -12,3 +12,6 @@ First start (the app is not notarised by Apple):
      codesign --force --deep --sign - "/Applications/PDF Unplugged.app"
 
 To open PDFs with it by default: Finder -> select a PDF -> Get Info -> Open with -> PDF Unplugged -> Change All.
+
+Licence: PDF Unplugged is free software under the MIT License (LICENSE.txt).
+Third-party components and their licences: THIRD-PARTY-NOTICES.txt.

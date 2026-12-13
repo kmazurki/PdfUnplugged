@@ -10,6 +10,7 @@
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleExecutable</key><string>PdfUnplugged</string>
   <key>CFBundleIconFile</key><string>app.icns</string>
+  <key>NSHumanReadableCopyright</key><string>Copyright © 2026 Krzysztof Mazurkiewicz. MIT License.</string>
   <key>LSMinimumSystemVersion</key><string>12.0</string>
   <key>NSHighResolutionCapable</key><true/>
   <key>NSPrincipalClass</key><string>NSApplication</string>

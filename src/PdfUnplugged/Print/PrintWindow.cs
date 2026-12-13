@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Krzysztof Mazurkiewicz
+// SPDX-License-Identifier: MIT
+
 using RectangleF = System.Drawing.RectangleF;
 using SizeF = System.Drawing.SizeF;
 using Avalonia;

@@ -1,3 +1,6 @@
+; Copyright (c) 2026 Krzysztof Mazurkiewicz
+; SPDX-License-Identifier: MIT
+
 ; PDF Unplugged — Windows installer (Inno Setup 6). Built by build/package.py:
 ;   ISCC /DVersion=1.0.0 /DSourceDir=build\out\win-x64 /DOutputDir=dist build\windows\installer.iss
 ; Installs for the current user without admin rights by default; "Install for all users" is offered
@@ -39,7 +42,7 @@ RestartApplications=no
 SetupIconFile=..\..\src\PdfUnplugged\Assets\app.ico
 UninstallDisplayIcon={app}\{#AppExe}
 UninstallDisplayName={#AppName}
-LicenseFile={#SourceDir}\THIRD-PARTY-NOTICES.txt
+LicenseFile={#SourceDir}\LICENSE.txt
 WizardStyle=modern
 Compression=lzma2/ultra64
 SolidCompression=yes
@@ -50,9 +53,9 @@ OutputBaseFilename=PdfUnplugged-{#Version}-win-x64-setup
 Name: "english"; MessagesFile: "compiler:Default.isl"
 
 [Messages]
-LicenseLabel3=PDF Unplugged is built on open-source libraries. Please review their licence notices.
-LicenseAccepted=I &have read the notices
-LicenseNotAccepted=I have &not read the notices
+LicenseLabel3=PDF Unplugged is free software under the MIT License. The open-source components it uses are listed, with their licences, in THIRD-PARTY-NOTICES.txt in the installation folder.
+LicenseAccepted=I &accept the licence
+LicenseNotAccepted=I do &not accept the licence
 
 [Tasks]
 Name: "desktopicon"; Description: "Create a &desktop shortcut"; GroupDescription: "Shortcuts:"; Flags: unchecked

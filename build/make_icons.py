@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Krzysztof Mazurkiewicz
+# SPDX-License-Identifier: MIT
 """Draws the PDF Unplugged icon (a page with an unplugged plug) without any image library.
 Writes src/PdfUnplugged/Assets/app.png (256), app.ico (16-256) and build/macos/app.icns."""
 import math, os, struct, sys, zlib

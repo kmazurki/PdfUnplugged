@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Krzysztof Mazurkiewicz
+// SPDX-License-Identifier: MIT
+
 using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
 using System.Text;

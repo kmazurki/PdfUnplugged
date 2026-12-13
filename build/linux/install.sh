@@ -1,4 +1,6 @@
 #!/bin/sh
+# Copyright (c) 2026 Krzysztof Mazurkiewicz
+# SPDX-License-Identifier: MIT
 # Installs PDF Unplugged for the current user (no root needed):
 #   ~/.local/opt/pdf-unplugged, a menu entry, an icon and the "pdf-unplugged" command.
 # Pass --default to also make it the default PDF viewer.

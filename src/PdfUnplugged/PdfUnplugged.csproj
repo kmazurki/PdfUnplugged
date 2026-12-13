@@ -10,6 +10,9 @@
     <Product>PDF Unplugged</Product>
     <Description>A PDF reader. No AI. No cloud. No bloat. Just pages.</Description>
     <Version>1.1.0</Version>
+    <Authors>Krzysztof Mazurkiewicz</Authors>
+    <Copyright>Copyright (c) 2026 Krzysztof Mazurkiewicz. MIT License.</Copyright>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <ApplicationIcon>Assets\app.ico</ApplicationIcon>
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
     <InvariantGlobalization>false</InvariantGlobalization>

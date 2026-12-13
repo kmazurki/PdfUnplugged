@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Krzysztof Mazurkiewicz
+// SPDX-License-Identifier: MIT
+
 using System.Globalization;
 using Avalonia;
 using Avalonia.Controls;
@@ -261,9 +264,10 @@ sealed class MainWindow : Window
     Task ShowAbout() => Ui.Message(this,
         $"{App.ProductName} {typeof(App).Assembly.GetName().Version?.ToString(3)}\n\n{App.Tagline}\n\n" +
         "A PDF reader that reads PDFs. It doesn't summarise, chat, suggest, sync, or phone home.\n\n" +
-        $"By {App.Author}, and written, proudly and in full, by an AI (Claude, by Anthropic).\n" +
-        "Yes, we noticed the irony. The AI wrote every line of it so it would never have to read your documents. " +
-        "There is no AI in here: it went home after work.\n\n" +
+        $"Made by {App.Author}. Every line of its code was written by an AI (Claude, by Anthropic), and proudly so.\n" +
+        "Yes, we see the irony: an AI built the reader that keeps AI away from your documents. " +
+        "It clocked out when the code was done, so none of it ships with the app.\n\n" +
+        "Free software under the MIT License. " +
         "PDF rendering by PDFium (BSD-3-Clause, © The PDFium Authors). UI by Avalonia (MIT).",
         "About " + App.ProductName);
 
@@ -276,6 +280,9 @@ sealed class MainWindow : Window
             case "page": _view.GoToPage(int.Parse(arg) - 1); break;
             case "find": _find.OpenBar(); await Task.Delay(300); _find.SetQuery(arg); break;
             case "next": _find.Step(+1); break;
+            case "wait": await Task.Delay(int.Parse(arg)); break;
+            case "max": WindowState = WindowState.Maximized; await Task.Delay(1500); break;
+            case "end": _view.ScrollBy(0, 1e9); break;
             case "scroll": // scroll:x/y in DIPs from the top-left; renders settle before the next step
                 var xy = arg.Split('/');
                 _view.ScrollTo(new Vector(double.Parse(xy[0], System.Globalization.CultureInfo.InvariantCulture), double.Parse(xy[1], System.Globalization.CultureInfo.InvariantCulture)));

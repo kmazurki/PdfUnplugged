@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Krzysztof Mazurkiewicz
+// SPDX-License-Identifier: MIT
+
 using System.Drawing;
 using System.Drawing.Imaging;
 using System.Drawing.Printing;

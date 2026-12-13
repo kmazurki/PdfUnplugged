@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Krzysztof Mazurkiewicz
+// SPDX-License-Identifier: MIT
+
 namespace PdfUnplugged.Core;
 
 /// <summary>Chooses which rendered page images to drop so the viewer's cache stays under a memory budget.</summary>
