@@ -286,6 +286,14 @@ def package_macos(rid):
         run("codesign", "--verify", "--deep", "--strict", "--verbose=2", staged_app)
         unsigned = []
     target = os.path.join(DIST, f"PdfUnplugged-{VERSION}-{rid}.zip")
+    if sys.platform == "darwin":
+        # ditto zips like Finder's Compress: it keeps the extended attributes that hold the signatures of the
+        # non-program files in Contents/MacOS (a plain zip drops them and the signature no longer verifies).
+        os.chmod(os.path.join(stage, "Open PDF Unplugged.command"), 0o755)
+        if os.path.exists(target):
+            os.remove(target)
+        run("ditto", "-c", "-k", "--sequesterRsrc", stage, target)
+        return out, target
     with zipfile.ZipFile(target, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as z:
         for d, _, files in os.walk(stage):
             for f in sorted(files):
