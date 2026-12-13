@@ -34,6 +34,8 @@ public sealed class PrintOptions
     public float PosterOverlap { get; set; } = 0;
     public bool PosterCutMarks { get; set; }
     public bool PosterLabels { get; set; }
+    /// <summary>Pages that already fit on one sheet at the tile scale print whole instead of tiled.</summary>
+    public bool PosterOnlyLarge { get; set; }
 
     public int MultiCols { get; set; } = 2;
     public int MultiRows { get; set; } = 1;

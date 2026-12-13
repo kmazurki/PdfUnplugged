@@ -164,6 +164,11 @@ public static class SheetLayout
             var (size, pr) = Orientate(paper, printable, land);
             float ov = Math.Clamp(o.PosterOverlap, 0, Math.Min(pr.Width, pr.Height) / 2);
             float sw = ps.Width * s, sh = ps.Height * s;
+            if (o.PosterOnlyLarge && sw <= pr.Width + 0.5f && sh <= pr.Height + 0.5f)
+            {
+                list.Add(new Sheet(land, size, new[] { new Placement(p, Centre(new SizeF(sw, sh), pr), FullPage(ps)) }, NoLines));
+                continue;
+            }
             float stepX = pr.Width - ov, stepY = pr.Height - ov;
             int nx = Math.Max(1, (int)Math.Ceiling((sw - ov) / stepX - 1e-4));
             int ny = Math.Max(1, (int)Math.Ceiling((sh - ov) / stepY - 1e-4));

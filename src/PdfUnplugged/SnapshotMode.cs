@@ -1,0 +1,41 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Media.Imaging;
+using Avalonia.Threading;
+
+namespace PdfUnplugged;
+
+/// <summary>
+/// Developer aid for checking the UI on machines without screen capture (CI, WSL):
+/// PDFUNPLUGGED_SNAPSHOT=out.png runs the ';'-separated steps in PDFUNPLUGGED_STEPS,
+/// saves an image of the focused window and exits. Inactive unless the variable is set.
+/// </summary>
+static class SnapshotMode
+{
+    public static string? Target => Environment.GetEnvironmentVariable("PDFUNPLUGGED_SNAPSHOT");
+
+    public static async void Run(MainWindow main)
+    {
+        var target = Target!;
+        await Task.Delay(1500);
+        Window shot = main;
+        foreach (var step in (Environment.GetEnvironmentVariable("PDFUNPLUGGED_STEPS") ?? "").Split(';', StringSplitOptions.RemoveEmptyEntries))
+        {
+            var (cmd, arg) = step.Split(':', 2) is { Length: 2 } p ? (p[0], p[1]) : (step, "");
+            var w = await main.RunSnapshotStep(cmd, arg);
+            if (w != null) shot = w;
+            await Task.Delay(1200);
+        }
+        Save(shot, target);
+        Dispatcher.UIThread.Post(() => Environment.Exit(0));
+    }
+
+    static void Save(Window w, string path)
+    {
+        double scale = w.RenderScaling;
+        var size = new PixelSize((int)(w.Bounds.Width * scale), (int)(w.Bounds.Height * scale));
+        using var rtb = new RenderTargetBitmap(size, new Vector(96 * scale, 96 * scale));
+        rtb.Render(w);
+        rtb.Save(path);
+    }
+}

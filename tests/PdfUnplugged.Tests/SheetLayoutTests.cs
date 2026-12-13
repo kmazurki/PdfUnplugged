@@ -174,6 +174,16 @@ public class SheetLayoutTests
     }
 
     [Fact]
+    public void Poster_TileOnlyLargePages_SmallPagePrintsWhole()
+    {
+        var o = new PrintOptions { Mode = SizingMode.Poster, PosterScale = 100, PosterOnlyLarge = true };
+        var s = SheetLayout.Build(o, 2, i => i == 0 ? new SizeF(300, 400) : new SizeF(1190, 1684), A4, Full(A4));
+        Assert.Equal(1 + 4, s.Count);
+        Near(300, s[0].Items[0].Dest.Width);
+        Near(300, s[0].Items[0].SourceClip.Width);
+    }
+
+    [Fact]
     public void Booklet_6Pages_PadsTo8()
     {
         var s = Build(new PrintOptions { Mode = SizingMode.Booklet }, 6, A4, A4);

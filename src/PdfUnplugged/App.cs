@@ -1,0 +1,42 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Controls.ApplicationLifetimes;
+using Avalonia.Platform;
+using Avalonia.Platform.Storage;
+using Avalonia.Styling;
+using Avalonia.Themes.Fluent;
+
+namespace PdfUnplugged;
+
+sealed class App : Application
+{
+    public const string ProductName = "PDF Unplugged";
+    public const string Tagline = "No AI. No cloud. No bloat. Just pages.";
+    public static string? StartupFile;
+    public static AppSettings Settings { get; } = AppSettings.Load();
+
+    public override void Initialize()
+    {
+        Styles.Add(new FluentTheme());
+        RequestedThemeVariant = ThemeVariant.Light;
+        Name = ProductName;
+    }
+
+    public override void OnFrameworkInitializationCompleted()
+    {
+        if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
+        {
+            var main = new MainWindow(StartupFile);
+            desktop.MainWindow = main;
+            // macOS delivers "Open With…" / double-clicked files as activation events, not arguments.
+            if (TryGetFeature(typeof(IActivatableLifetime)) is IActivatableLifetime act)
+                act.Activated += (_, e) =>
+                {
+                    if (e is FileActivatedEventArgs f)
+                        foreach (var item in f.Files)
+                            if (item.TryGetLocalPath() is { } p) { main.OpenFile(p); break; }
+                };
+        }
+        base.OnFrameworkInitializationCompleted();
+    }
+}
