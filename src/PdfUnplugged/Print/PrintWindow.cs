@@ -287,6 +287,10 @@ sealed class PrintWindow : Window
 
     static Control At(Control c, int row, int col) { Grid.SetRow(c, row); Grid.SetColumn(c, col); return c; }
 
+    static string NoPrinters => OperatingSystem.IsWindows()
+        ? "No printers found. Add one in Windows Settings › Printers & scanners."
+        : "No printers found. Is CUPS installed and a printer added?";
+
     const string HelpText =
         "Printer — choose a printer. Properties opens the printer's own settings; Advanced lets you print as an image.\n\n" +
         "Pages to Print — all pages, the page you are looking at, or a list such as 1-3, 7, 10-. More Options prints only odd or even pages, or in reverse order.\n\n" +
@@ -459,7 +463,7 @@ sealed class PrintWindow : Window
         _printer.ItemsSource = printers;
         if (printers.Count == 0)
         {
-            _status.Text = "No printers found.";
+            _status.Text = NoPrinters;
             _print.IsEnabled = false;
         }
         var want = _o.PrinterName is { } last && printers.Contains(last) ? last : def ?? printers.FirstOrDefault();
@@ -559,7 +563,8 @@ sealed class PrintWindow : Window
         _docSize.Text = $"Document: {Units.Size(ps)}";
         _paperSize.Text = $"{Paper.Display}: {Units.Size(Paper.Size)}";
         _print.IsEnabled = _sheets.Count > 0 && _printer.SelectedItem != null;
-        _status.Text = _sheets.Count == 0 ? (rangeOk ? "Nothing to print with these settings." : "Check the page range.") : "";
+        _status.Text = _printer.ItemCount == 0 && !_loading ? NoPrinters
+            : _sheets.Count == 0 ? (rangeOk ? "Nothing to print with these settings." : "Check the page range.") : "";
 
         _loading = true;
         _slider.Maximum = Math.Max(1, _sheets.Count);

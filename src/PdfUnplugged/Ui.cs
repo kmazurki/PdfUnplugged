@@ -51,6 +51,10 @@ static class Ui
             BorderThickness = new Thickness(0),
             Focusable = false,
         };
+        // Flat look: no grey box when disabled, just faded.
+        b.Resources["ButtonBackgroundDisabled"] = Brushes.Transparent;
+        b.Resources["ButtonBorderBrushDisabled"] = Brushes.Transparent;
+        b.PropertyChanged += (_, e) => { if (e.Property == InputElement.IsEffectivelyEnabledProperty) b.Opacity = b.IsEffectivelyEnabled ? 1 : 0.35; };
         ToolTip.SetTip(b, tip);
         b.Click += (_, _) => click();
         return b;

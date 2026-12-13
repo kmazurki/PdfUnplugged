@@ -274,6 +274,7 @@ sealed class MainWindow : Window
             case "find": _find.OpenBar(); await Task.Delay(300); _find.SetQuery(arg); break;
             case "next": _find.Step(+1); break;
             case "password": _snapshotPassword = arg; break;
+            case "open": OpenFile(arg); await Task.Delay(800); break;
             case "print":
                 if (_doc == null) return null;
                 var dlg = new PrintWindow(_doc, _view.CurrentPage);

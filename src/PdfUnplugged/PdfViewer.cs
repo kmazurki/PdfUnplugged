@@ -172,7 +172,8 @@ public sealed class PdfViewer : Grid
 
     internal void OnViewportChanged()
     {
-        if (_mode != ZoomMode.Custom) ApplyFit();
+        if (_doc == null) Relayout();
+        else if (_mode != ZoomMode.Custom) ApplyFit();
         else Relayout();
     }
 

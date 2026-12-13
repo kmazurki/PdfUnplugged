@@ -36,6 +36,9 @@ static class SnapshotMode
         var size = new PixelSize((int)(w.Bounds.Width * scale), (int)(w.Bounds.Height * scale));
         using var rtb = new RenderTargetBitmap(size, new Vector(96 * scale, 96 * scale));
         rtb.Render(w);
-        rtb.Save(path);
+        using var fs = File.Create(path);
+#pragma warning disable CS0618 // the replacement overload is not needed for a dev-only PNG
+        rtb.Save(fs);
+#pragma warning restore CS0618
     }
 }

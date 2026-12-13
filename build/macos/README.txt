@@ -1,0 +1,14 @@
+PDF Unplugged — No AI. No cloud. No bloat. Just pages.
+
+Requires macOS 12 Monterey or newer (Intel or Apple Silicon — pick the matching download:
+osx-x64 = Intel, osx-arm64 = Apple Silicon).
+
+First start (the app is not notarised by Apple):
+  1. Drag "PDF Unplugged.app" to Applications (optional).
+  2. Right-click "Open PDF Unplugged.command" -> Open -> Open.
+     It clears the download flag, signs the app locally and starts it. Needed only once.
+  Or in Terminal:
+     xattr -dr com.apple.quarantine "/Applications/PDF Unplugged.app"
+     codesign --force --deep --sign - "/Applications/PDF Unplugged.app"
+
+To open PDFs with it by default: Finder -> select a PDF -> Get Info -> Open with -> PDF Unplugged -> Change All.

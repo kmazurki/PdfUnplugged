@@ -5,3 +5,6 @@ publish/
 .vs/
 TestResults/
 .superpowers/
+build/out/
+build/cache/
+dist/

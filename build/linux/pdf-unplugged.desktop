@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=PDF Unplugged
+GenericName=PDF Reader
+Comment=No AI. No cloud. No bloat. Just pages.
+Exec=@EXEC@ %f
+Icon=pdf-unplugged
+Terminal=false
+Categories=Office;Viewer;
+MimeType=application/pdf;
