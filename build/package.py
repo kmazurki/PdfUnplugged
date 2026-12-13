@@ -11,7 +11,7 @@ import io, os, shutil, tempfile, struct, subprocess, sys, tarfile, urllib.reques
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 APP = "PDF Unplugged"
 EXE = "PdfUnplugged"
-VERSION = "1.0.0"
+VERSION = "1.1.0"
 MAC_MIN = (12, 0)
 MAC_PDFIUM = "151.0.7920"
 DEBUG_ONLY = ("mscordaccore", "mscordbi", "Microsoft.DiaSymReader", "createdump", "libmscordaccore", "libmscordbi")

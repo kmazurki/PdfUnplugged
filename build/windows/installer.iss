@@ -58,6 +58,14 @@ LicenseNotAccepted=I have &not read the notices
 Name: "desktopicon"; Description: "Create a &desktop shortcut"; GroupDescription: "Shortcuts:"; Flags: unchecked
 Name: "openwith"; Description: "Add PDF Unplugged to ""Open with"" and Default apps for PDF files"; GroupDescription: "PDF files:"
 
+[InstallDelete]
+; An update replaces the whole program: remove the previous version's files first, so none are left over.
+; (Settings live in %AppData%, not here.)
+Type: files; Name: "{app}\*.dll"
+Type: files; Name: "{app}\*.json"
+Type: files; Name: "{app}\*.txt"
+Type: files; Name: "{app}\{#AppExe}"
+
 [Files]
 Source: "{#SourceDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
