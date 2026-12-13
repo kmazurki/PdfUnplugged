@@ -6,7 +6,7 @@ Outputs go to dist/; win-x64 also gets a setup.exe when Inno Setup 6 is installe
 macOS builds get PDFium 151 (the newest build that still runs on macOS 12 Monterey), and every
 Mach-O file is checked to require macOS 12.0 or older.
 """
-import io, os, shutil, struct, subprocess, sys, tarfile, urllib.request, zipfile
+import io, os, shutil, tempfile, struct, subprocess, sys, tarfile, urllib.request, zipfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 APP = "PDF Unplugged"
@@ -16,7 +16,8 @@ MAC_MIN = (12, 0)
 MAC_PDFIUM = "151.0.7920"
 DEBUG_ONLY = ("mscordaccore", "mscordbi", "Microsoft.DiaSymReader", "createdump", "libmscordaccore", "libmscordbi")
 
-OUT = os.path.join(ROOT, "build", "out")
+# Intermediate output stays outside the repo: OneDrive (where the repo lives) locks files it is syncing.
+OUT = os.environ.get("PDFUNPLUGGED_BUILD_OUT") or os.path.join(tempfile.gettempdir(), "PdfUnplugged-build")
 DIST = os.path.join(ROOT, "dist")
 CACHE = os.path.join(ROOT, "build", "cache")
 
