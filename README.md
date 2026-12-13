@@ -25,8 +25,14 @@ Each download contains a short README with install steps
 The downloads are not code-signed, so Windows and macOS warn the first time you run them:
 
 - **Windows:** SmartScreen shows "Windows protected your PC": click **More info** > **Run anyway**.
-- **macOS:** the app is not notarised by Apple. Open it once, then go to **System Settings** >
-  **Privacy & Security** and click **Open Anyway**.
+- **macOS:** the app is not signed by Apple, so macOS may say it "is damaged and can't be opened".
+  It isn't damaged. Before the first start, double-click **Open PDF Unplugged.command** from the download
+  (if macOS blocks it: **System Settings** > **Privacy & Security** > **Open Anyway**), or run in Terminal:
+
+  ```
+  xattr -dr com.apple.quarantine "/Applications/PDF Unplugged.app"
+  codesign --force --deep --sign - "/Applications/PDF Unplugged.app"
+  ```
 
 ## Privacy
 
