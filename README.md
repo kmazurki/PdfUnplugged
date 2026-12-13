@@ -7,7 +7,7 @@ It opens PDFs (including password-protected ones), zooms, searches and prints â€
 page ranges, fit/shrink/custom scale, posters, several pages per sheet, booklets, two-sided printing,
 paper type and a live preview. It does not summarise, chat, suggest, sync or phone home.
 
-Written entirely by an AI (Claude, by Anthropic). Yes, the irony is intentional.
+Written entirely by an AI (Claude, by Anthropic). It's ironic.
 
 ## Download and install
 
