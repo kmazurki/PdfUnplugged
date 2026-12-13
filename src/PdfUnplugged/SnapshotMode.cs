@@ -22,8 +22,17 @@ static class SnapshotMode
         foreach (var step in (Environment.GetEnvironmentVariable("PDFUNPLUGGED_STEPS") ?? "").Split(';', StringSplitOptions.RemoveEmptyEntries))
         {
             var (cmd, arg) = step.Split(':', 2) is { Length: 2 } p ? (p[0], p[1]) : (step, "");
-            var w = await main.RunSnapshotStep(cmd, arg);
-            if (w != null) shot = w;
+            try
+            {
+                var w = await main.RunSnapshotStep(cmd, arg);
+                if (w != null) shot = w;
+            }
+            catch (Exception ex)
+            {
+                Console.Error.WriteLine($"SNAPSHOT STEP FAILED: {step}: {ex.GetType().Name}: {ex.Message}");
+                Dispatcher.UIThread.Post(() => Environment.Exit(3));
+                return;
+            }
             await Task.Delay(1200);
         }
         Save(Topmost(shot), target);

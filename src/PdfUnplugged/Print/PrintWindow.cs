@@ -45,6 +45,7 @@ sealed class PrintWindow : Window
 
     readonly ToggleButton[] _modeButtons;
     readonly ContentControl _modePanel = new();
+    Control? _sizePanel, _posterPanel, _multiplePanel, _bookletPanel;
     // Size
     readonly RadioButton _fit = new() { Content = "Fit", GroupName = "fit" };
     readonly RadioButton _actual = new() { Content = "Actual size", GroupName = "fit" };
@@ -342,12 +343,13 @@ sealed class PrintWindow : Window
     {
         _o.Mode = m;
         for (int i = 0; i < _modeButtons.Length; i++) _modeButtons[i].IsChecked = i == (int)m;
+        // Each panel is built once: its controls are shared fields and can have only one parent.
         _modePanel.Content = m switch
         {
-            SizingMode.Poster => PosterPanel(),
-            SizingMode.Multiple => MultiplePanel(),
-            SizingMode.Booklet => BookletPanel(),
-            _ => SizePanel(),
+            SizingMode.Poster => _posterPanel ??= PosterPanel(),
+            SizingMode.Multiple => _multiplePanel ??= MultiplePanel(),
+            SizingMode.Booklet => _bookletPanel ??= BookletPanel(),
+            _ => _sizePanel ??= SizePanel(),
         };
         if (m == SizingMode.Booklet) SyncBookletDuplex();
         UpdateEnablement();
