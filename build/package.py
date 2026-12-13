@@ -27,9 +27,21 @@ def run(*args):
     subprocess.run(args, check=True, cwd=ROOT, env=env)
 
 
+def clean(path):
+    """Delete a folder, retrying: OneDrive or antivirus may hold a file for a moment."""
+    import stat, time
+    for attempt in range(10):
+        if not os.path.exists(path):
+            return
+        shutil.rmtree(path, onexc=lambda fn, p, e: (os.chmod(p, stat.S_IWRITE), fn(p)) if os.path.exists(p) else None)
+        if os.path.exists(path):
+            time.sleep(0.5 * (attempt + 1))
+    raise SystemExit(f"Could not delete {path}; close anything using it and retry.")
+
+
 def publish(rid):
     out = os.path.join(OUT, rid)
-    shutil.rmtree(out, ignore_errors=True)
+    clean(out)
     run("dotnet", "publish", "src/PdfUnplugged", "-c", "Release", "-r", rid, "--self-contained", "true",
         "-p:PublishTrimmed=true", f"-p:Version={VERSION}", "-o", out)
     for name in os.listdir(out):
@@ -170,7 +182,7 @@ def package_macos(rid):
     unsigned = check_mac(out)
 
     bundle = os.path.join(OUT, f"{rid}-bundle", f"{APP}.app")
-    shutil.rmtree(os.path.dirname(bundle), ignore_errors=True)
+    clean(os.path.dirname(bundle))
     macos = os.path.join(bundle, "Contents", "MacOS")
     res = os.path.join(bundle, "Contents", "Resources")
     shutil.copytree(out, macos)
@@ -182,7 +194,7 @@ def package_macos(rid):
         f.write(plist)
 
     stage = os.path.join(OUT, f"{rid}-stage")
-    shutil.rmtree(stage, ignore_errors=True)
+    clean(stage)
     os.makedirs(stage)
     shutil.copytree(bundle, os.path.join(stage, f"{APP}.app"))
     for f in ("README.txt", "Open PDF Unplugged.command"):
