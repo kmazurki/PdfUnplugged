@@ -277,6 +277,14 @@ def package_macos(rid):
     shutil.copytree(bundle, os.path.join(stage, f"{APP}.app"))
     for f in ("README.txt", "Open PDF Unplugged.command"):
         shutil.copy(os.path.join(ROOT, "build", "macos", f), stage)
+    staged_app = os.path.join(stage, f"{APP}.app")
+    if sys.platform == "darwin":
+        # A local (ad-hoc) signature over the whole bundle. Without one, macOS reports a downloaded app as
+        # "damaged" and offers no way to open it; with one it asks for "Open Anyway" in Privacy & Security.
+        # Only Apple's paid Developer ID removes the prompt entirely.
+        run("codesign", "--force", "--deep", "--sign", "-", staged_app)
+        run("codesign", "--verify", "--deep", "--strict", "--verbose=2", staged_app)
+        unsigned = []
     target = os.path.join(DIST, f"PdfUnplugged-{VERSION}-{rid}.zip")
     with zipfile.ZipFile(target, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as z:
         for d, _, files in os.walk(stage):
@@ -291,7 +299,8 @@ def package_macos(rid):
                 with open(full, "rb") as fh:
                     z.writestr(info, fh.read())
     if unsigned:
-        print(f"  note: not code-signed yet (the .command helper ad-hoc signs on first run): {', '.join(unsigned)}")
+        print(f"  note: built off macOS, so not signed (macOS will call it damaged; the .command helper signs it "
+              f"on first run). Build on a Mac to sign: {', '.join(unsigned)}")
     return out, target
 
 

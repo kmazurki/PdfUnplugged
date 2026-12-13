@@ -2,8 +2,10 @@
 # SPDX-License-Identifier: MIT
 #
 # Builds and tests every package from the tagged source on GitHub's own machines and publishes the release.
-#   Release:  git tag -a v1.2.0 -m "<release notes>" && git push origin v1.2.0
-#   Test run: Actions > Release > Run workflow (builds and keeps the packages as a workflow artifact only)
+# Windows and Linux packages are built on Windows; macOS packages on a Mac, where the app bundle gets a local
+# (ad-hoc) signature - without one macOS calls a downloaded app "damaged".
+#   Release:  python build/bump.py minor && git push origin main v1.2.0   (see RELEASING.md)
+#   Test run: Actions > Release > Run workflow (builds and keeps the packages as workflow artifacts only)
 
 name: Release
 
@@ -16,7 +18,7 @@ permissions:
   contents: write   # create the release
 
 jobs:
-  build:
+  windows-linux:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -45,20 +47,79 @@ jobs:
         run: dotnet test tests/PdfUnplugged.Tests
 
       - name: Package
-        run: python build/package.py
+        run: python build/package.py win-x64 linux-x64
 
-      - name: Keep the packages
-        uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v4
         with:
-          name: packages
+          name: packages-windows-linux
           path: dist/*
           if-no-files-found: error
 
+  macos:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Test
+        run: dotnet test tests/PdfUnplugged.Tests
+
+      - name: Package and sign
+        run: python build/package.py osx-x64 osx-arm64
+
+      - name: Check what a user gets
+        run: |
+          set -e
+          for zip in dist/*-osx-*.zip; do
+            dir="$RUNNER_TEMP/check-$(basename "$zip" .zip)"
+            ditto -x -k "$zip" "$dir"                      # unzip as Finder does
+            app="$dir/PDF Unplugged.app"
+            echo "== $zip"
+            codesign --verify --deep --strict --verbose=2 "$app"
+            codesign -dv "$app" 2>&1 | grep -E "Identifier|Format|Signature"
+          done
+          # Start the Apple Silicon build once (this runner is Apple Silicon) and grab the About window.
+          app="$RUNNER_TEMP/check-$(basename dist/*-osx-arm64.zip .zip)/PDF Unplugged.app"
+          PDFUNPLUGGED_SNAPSHOT="$RUNNER_TEMP/about-macos.png" PDFUNPLUGGED_STEPS="about" \
+            "$app/Contents/MacOS/PdfUnplugged" 2>&1 | tail -5
+          test -s "$RUNNER_TEMP/about-macos.png"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos-check
+          path: ${{ runner.temp }}/about-macos.png
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: packages-macos
+          path: dist/*
+          if-no-files-found: error
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [windows-linux, macos]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # the tag message holds the release notes
+
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: packages-*
+          path: dist
+          merge-multiple: true
+
       - name: Publish the release
-        if: startsWith(github.ref, 'refs/tags/v')
-        shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          $v = "${{ github.ref_name }}".TrimStart("v")
-          gh release create "${{ github.ref_name }}" (Get-ChildItem dist).FullName --verify-tag --notes-from-tag --title "PDF Unplugged $v"
+          git fetch --force origin "refs/tags/${GITHUB_REF_NAME}:refs/tags/${GITHUB_REF_NAME}"
+          gh release create "$GITHUB_REF_NAME" dist/* --verify-tag --notes-from-tag --title "PDF Unplugged ${GITHUB_REF_NAME#v}"
