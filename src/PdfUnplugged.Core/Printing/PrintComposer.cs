@@ -104,18 +104,25 @@ public static class PrintComposer
     }
 
     /// <summary>
-    /// Image-only copy of <paramref name="composed"/> at <paramref name="dpi"/>, optionally gray and
-    /// lightened. Used for "Print as image", "Save ink/toner" and printers that ignore color settings.
+    /// Writes <paramref name="composed"/> as an image-only PDF to <paramref name="path"/>, one page at a time:
+    /// each page is rendered, compressed (zlib) and written before the next, so memory holds a single page.
+    /// Used where the job must travel as a file (CUPS) with grayscale / save-ink / print-as-image applied.
     /// </summary>
-    public static PdfDoc Rasterize(PdfDoc composed, int dpi, bool grayscale, bool saveInk)
+    public static void RasterizeToFile(PdfDoc composed, string path, int dpi, bool grayscale, bool saveInk)
     {
         dpi = Math.Clamp(dpi, 36, 1200);
-        FpdfDocumentT dst;
-        lock (PdfDoc.Gate)
-        {
-            PdfDoc.EnsureInit();
-            dst = fpdf_edit.FPDF_CreateNewDocument();
-        }
+        var inv = System.Globalization.CultureInfo.InvariantCulture;
+        string F(float v) => v.ToString("0.###", inv);
+        var offsets = new SortedDictionary<int, long>();
+        var kids = new List<int>();
+        using var file = new FileStream(path, FileMode.Create, FileAccess.Write, FileShare.None, 1 << 16);
+        void Raw(string text) { var b = System.Text.Encoding.ASCII.GetBytes(text); file.Write(b); }
+        void Obj(int n, string body) { offsets[n] = file.Position; Raw($"{n} 0 obj\n{body}\nendobj\n"); }
+
+        Raw("%PDF-1.4\n%");
+        file.Write([0xE2, 0xE3, 0xCF, 0xD3, (byte)'\n']); // marks the file as binary for transfer tools
+        Obj(1, "<< /Type /Catalog /Pages 2 0 R >>");
+        int next = 3;
         for (int i = 0; i < composed.PageCount; i++)
         {
             var size = composed.PageSize(i);
@@ -123,42 +130,46 @@ public static class PrintComposer
             var img = composed.Render(i, w, h, grayscale, forPrint: true);
             if (saveInk) ImageOps.SaveInk(img.Pixels);
 
-            lock (PdfDoc.Gate)
+            // BGRA rows → DeviceGray (one byte) or DeviceRGB (three), zlib-compressed.
+            var packed = new MemoryStream();
+            using (var z = new System.IO.Compression.ZLibStream(packed, System.IO.Compression.CompressionLevel.Fastest, leaveOpen: true))
             {
-                // Gray pages are stored as 8-bit images: a quarter of the size.
-                byte[] data;
-                int format, stride;
-                if (grayscale)
+                var row = new byte[w * (grayscale ? 1 : 3)];
+                for (int y = 0; y < h; y++)
                 {
-                    stride = (w + 3) & ~3;
-                    data = new byte[stride * h];
-                    for (int y = 0; y < h; y++)
+                    int src = y * img.Stride;
+                    if (grayscale)
+                        for (int x = 0; x < w; x++) row[x] = img.Pixels[src + x * 4];
+                    else
                         for (int x = 0; x < w; x++)
-                            data[y * stride + x] = img.Pixels[y * img.Stride + x * 4];
-                    format = PdfDoc.FPDFBitmap_Gray;
+                        {
+                            row[x * 3] = img.Pixels[src + x * 4 + 2];
+                            row[x * 3 + 1] = img.Pixels[src + x * 4 + 1];
+                            row[x * 3 + 2] = img.Pixels[src + x * 4];
+                        }
+                    z.Write(row);
                 }
-                else
-                {
-                    data = img.Pixels;
-                    stride = img.Stride;
-                    format = PdfDoc.FPDFBitmap_BGRA;
-                }
-                var pin = GCHandle.Alloc(data, GCHandleType.Pinned);
-                try
-                {
-                    var bmp = fpdfview.FPDFBitmapCreateEx(w, h, format, pin.AddrOfPinnedObject(), stride);
-                    var page = fpdf_edit.FPDFPageNew(dst, i, size.Width, size.Height);
-                    var obj = fpdf_edit.FPDFPageObjNewImageObj(dst);
-                    fpdf_edit.FPDFImageObjSetBitmap(null, 0, obj, bmp);
-                    fpdf_edit.FPDFImageObjSetMatrix(obj, size.Width, 0, 0, size.Height, 0, 0);
-                    fpdf_edit.FPDFPageInsertObject(page, obj);
-                    fpdf_edit.FPDFPageGenerateContent(page);
-                    fpdfview.FPDF_ClosePage(page);
-                    fpdfview.FPDFBitmapDestroy(bmp);
-                }
-                finally { pin.Free(); }
             }
+            img = null;
+
+            int imageObj = next++, contentObj = next++, pageObj = next++;
+            offsets[imageObj] = file.Position;
+            Raw($"{imageObj} 0 obj\n<< /Type /XObject /Subtype /Image /Width {w} /Height {h} /ColorSpace /{(grayscale ? "DeviceGray" : "DeviceRGB")} " +
+                $"/BitsPerComponent 8 /Filter /FlateDecode /Length {packed.Length} >>\nstream\n");
+            packed.Position = 0;
+            packed.CopyTo(file);
+            Raw("\nendstream\nendobj\n");
+            string content = $"q {F(size.Width)} 0 0 {F(size.Height)} 0 0 cm /Im0 Do Q";
+            Obj(contentObj, $"<< /Length {content.Length} >>\nstream\n{content}\nendstream");
+            Obj(pageObj, $"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 {F(size.Width)} {F(size.Height)}] " +
+                $"/Resources << /XObject << /Im0 {imageObj} 0 R >> >> /Contents {contentObj} 0 R >>");
+            kids.Add(pageObj);
         }
-        lock (PdfDoc.Gate) return new PdfDoc(null, dst);
+        Obj(2, $"<< /Type /Pages /Kids [{string.Join(" ", kids.Select(k => $"{k} 0 R"))}] /Count {kids.Count} >>");
+
+        long xref = file.Position;
+        Raw($"xref\n0 {next}\n0000000000 65535 f \n");
+        for (int n = 1; n < next; n++) Raw($"{offsets[n]:D10} 00000 n \n");
+        Raw($"trailer\n<< /Size {next} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n");
     }
 }

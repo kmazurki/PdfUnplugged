@@ -101,30 +101,58 @@ public class PrintComposerTests
         }
     }
 
-    [Fact]
-    public void Rasterize_ProducesImageOnlyGrayPages()
+    static PdfDoc RasterFile(PdfDoc vec, int dpi, bool gray, bool ink)
     {
-        var src = PdfDoc.Open(TestPdf.CreateNoText()); // blue square
-        var sheets = SheetLayout.Build(new PrintOptions(), 1, src.PageSize, A4, Full);
-        using var vec = PrintComposer.Compose(src, sheets);
-        using var ras = PrintComposer.Rasterize(vec, 72, grayscale: true, saveInk: false);
+        var path = Path.Combine(Path.GetTempPath(), $"pu-ras-{Guid.NewGuid():N}.pdf");
+        PrintComposer.RasterizeToFile(vec, path, dpi, gray, ink);
+        return PdfDoc.Open(path);
+    }
+
+    [Fact]
+    public void RasterizeToFile_ProducesImageOnlyGrayPages()
+    {
+        using var src = PdfDoc.Open(TestPdf.CreateNoText()); // blue square
+        using var vec = PrintComposer.Compose(src, SheetLayout.Build(new PrintOptions(), 1, src.PageSize, A4, Full));
+        using var ras = RasterFile(vec, 72, gray: true, ink: false);
         Assert.Equal(1, ras.PageCount);
         Assert.Equal(A4, ras.PageSize(0));
         var c = ras.Render(0, 595, 842).GetPixel(150, 650);
         Assert.True(Math.Abs(c.R - c.B) < 8 && c.R < 200, $"{c}");
-        src.Dispose();
     }
 
     [Fact]
-    public void Rasterize_SaveInk_Lightens()
+    public void RasterizeToFile_Colour_KeepsColour()
     {
-        var src = PdfDoc.Open(TestPdf.CreateNoText());
-        var sheets = SheetLayout.Build(new PrintOptions(), 1, src.PageSize, A4, Full);
-        using var vec = PrintComposer.Compose(src, sheets);
-        using var normal = PrintComposer.Rasterize(vec, 72, grayscale: true, saveInk: false);
-        using var light = PrintComposer.Rasterize(vec, 72, grayscale: true, saveInk: true);
+        using var src = PdfDoc.Open(TestPdf.CreateNoText());
+        using var vec = PrintComposer.Compose(src, SheetLayout.Build(new PrintOptions(), 1, src.PageSize, A4, Full));
+        using var ras = RasterFile(vec, 72, gray: false, ink: false);
+        var c = ras.Render(0, 595, 842).GetPixel(150, 650);
+        Assert.True(c.B > 150 && c.R < 100, $"{c}");
+    }
+
+    [Fact]
+    public void RasterizeToFile_SaveInk_Lightens()
+    {
+        using var src = PdfDoc.Open(TestPdf.CreateNoText());
+        using var vec = PrintComposer.Compose(src, SheetLayout.Build(new PrintOptions(), 1, src.PageSize, A4, Full));
+        using var normal = RasterFile(vec, 72, gray: true, ink: false);
+        using var light = RasterFile(vec, 72, gray: true, ink: true);
         Assert.True(light.Render(0, 595, 842).GetPixel(150, 650).R > normal.Render(0, 595, 842).GetPixel(150, 650).R + 40);
-        src.Dispose();
+    }
+
+    [Fact]
+    public void RasterizeToFile_300Dpi_IsCompressed_AllPagesPresent()
+    {
+        using var src = PdfDoc.Open(TestPdf.Create(5));
+        using var vec = PrintComposer.Compose(src, SheetLayout.Build(new PrintOptions(), 5, src.PageSize, A4, Full));
+        var path = Path.Combine(Path.GetTempPath(), $"pu-ras-{Guid.NewGuid():N}.pdf");
+        PrintComposer.RasterizeToFile(vec, path, 300, grayscale: false, saveInk: false);
+        // Raw RGB at 300 dpi is ~26 MB per A4 page; mostly white text pages must compress far below that.
+        Assert.True(new FileInfo(path).Length < 2_000_000, $"{new FileInfo(path).Length} bytes");
+        using var ras = PdfDoc.Open(path);
+        Assert.Equal(5, ras.PageCount);
+        Assert.Empty(ras.PageText(0)); // image only
+        Assert.True(ras.Render(2, 595, 842).Pixels.Any(b => b < 100)); // page 3 has its text drawn
     }
 
     [Theory]

@@ -671,16 +671,14 @@ sealed class PrintWindow : Window
             var sheets = SheetLayout.Build(_o, _doc.PageCount, _doc.PageSize, Paper.Size, Printable());
             bool cups = !OperatingSystem.IsWindows();
             var o = _o.Clone();
+            // On CUPS the job travels as a PDF; image-only variants carry grayscale/save-ink reliably.
+            // They are written page by page to a file, so long documents don't fill memory.
+            string? rasterFile = cups && (o.PrintAsImage || o.SaveInk || o.Grayscale)
+                ? Path.Combine(Path.GetTempPath(), $"pdfunplugged-{Guid.NewGuid():N}.pdf") : null;
             var composed = await Task.Run(() =>
             {
                 var vec = PrintComposer.Compose(_doc, sheets);
-                // On CUPS the job travels as a PDF; image-only variants carry grayscale/save-ink reliably.
-                if (cups && (o.PrintAsImage || o.SaveInk || o.Grayscale))
-                {
-                    var ras = PrintComposer.Rasterize(vec, o.PrintAsImage ? o.Dpi : 300, o.Grayscale, o.SaveInk);
-                    vec.Dispose();
-                    return ras;
-                }
+                if (rasterFile != null) PrintComposer.RasterizeToFile(vec, rasterFile, o.PrintAsImage ? o.Dpi : 300, o.Grayscale, o.SaveInk);
                 return vec;
             });
             using (composed)
@@ -696,7 +694,7 @@ sealed class PrintWindow : Window
                     Title = Path.GetFileName(_doc.Path ?? "PDF"),
                 };
                 _status.Text = "Sending to printer…";
-                await _backend.Print(new PrintRequest(composed, sheets, job, o));
+                await _backend.Print(new PrintRequest(composed, sheets, job, o, rasterFile));
             }
             SessionOptions = _o.ForNextTime();
             App.Settings.Save();

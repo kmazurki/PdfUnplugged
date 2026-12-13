@@ -71,10 +71,10 @@ sealed class CupsPrintBackend : IPrintBackend
 
     public async Task Print(PrintRequest req)
     {
-        var tmp = Path.Combine(Path.GetTempPath(), $"pdfunplugged-{Guid.NewGuid():N}.pdf");
+        var tmp = req.ReadyFile ?? Path.Combine(Path.GetTempPath(), $"pdfunplugged-{Guid.NewGuid():N}.pdf");
         try
         {
-            await Task.Run(() => req.Composed.SaveAs(tmp));
+            if (req.ReadyFile == null) await Task.Run(() => req.Composed.SaveAs(tmp));
             if (App.Settings.DriverOptions.TryGetValue(req.Job.Printer, out var extra))
                 foreach (var (k, v) in extra) req.Job.DriverOptions[k] = v;
             var (ok, output) = await Task.Run(() => Run("lp", Cups.LpArgs(req.Job, tmp)));

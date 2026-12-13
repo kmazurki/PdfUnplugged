@@ -18,7 +18,8 @@ public sealed record PrinterCaps(
     (float L, float T, float R, float B) HardMargins);
 
 /// <summary>Everything needed to send one composed document to a printer.</summary>
-public sealed record PrintRequest(PdfDoc Composed, IReadOnlyList<Sheet> Sheets, PrintJob Job, PrintOptions Options);
+/// <param name="ReadyFile">A finished PDF to send as is (CUPS raster jobs); the backend deletes it when done.</param>
+public sealed record PrintRequest(PdfDoc Composed, IReadOnlyList<Sheet> Sheets, PrintJob Job, PrintOptions Options, string? ReadyFile = null);
 
 public interface IPrintBackend
 {
