@@ -58,7 +58,16 @@ sealed class WindowsPrintBackend : IPrintBackend
         try { duplex = ps.CanDuplex; color = ps.SupportsColor; } catch { }
         string? def = null;
         try { def = dp.PaperSize.PaperName; } catch { }
-        return new PrinterCaps(papers, def, duplex, color, margins);
+        var media = MediaTypes(printer);
+        string? defMedia = null;
+        lock (ps)
+        {
+            IntPtr h = IntPtr.Zero;
+            try { h = ps.GetHdevmode(); defMedia = NameOf(media, PrintTicketMedia.Current(printer, GlobalLock(h))); }
+            catch (Exception) { }
+            finally { if (h != IntPtr.Zero) { GlobalUnlock(h); GlobalFree(h); } }
+        }
+        return new PrinterCaps(papers, def, duplex, color, margins, media.Select(m => m.Display).ToList(), defMedia);
     }
 
     public Task<DriverSettings?> ShowProperties(Window owner, string printer, DriverSettings current)
@@ -66,7 +75,7 @@ sealed class WindowsPrintBackend : IPrintBackend
         var ps = For(printer);
         IntPtr hwnd = owner.TryGetPlatformHandle()?.Handle ?? IntPtr.Zero;
         if (!OpenPrinter(printer, out var hPrinter, IntPtr.Zero)) return Task.FromResult<DriverSettings?>(null);
-        IntPtr hDevMode = IntPtr.Zero, outBuf = IntPtr.Zero;
+        IntPtr hDevMode = IntPtr.Zero, outBuf = IntPtr.Zero, preload = IntPtr.Zero;
         try
         {
             lock (ps)
@@ -86,6 +95,13 @@ sealed class WindowsPrintBackend : IPrintBackend
                 hDevMode = ps.GetHdevmode(pg);
             }
             IntPtr inPtr = GlobalLock(hDevMode);
+            var media = MediaTypes(printer);
+            if (IdOf(media, current.MediaType) is { } wantMedia && PrintTicketMedia.With(printer, inPtr, wantMedia) is { } withMedia)
+            {
+                preload = Marshal.AllocHGlobal(withMedia.Length);
+                Marshal.Copy(withMedia, 0, preload, withMedia.Length);
+                inPtr = preload;
+            }
             int size = DocumentProperties(hwnd, hPrinter, printer, IntPtr.Zero, IntPtr.Zero, 0);
             if (size <= 0) return Task.FromResult<DriverSettings?>(null);
             outBuf = Marshal.AllocHGlobal(size);
@@ -100,13 +116,14 @@ sealed class WindowsPrintBackend : IPrintBackend
                 try { paperName = pg.PaperSize.PaperName; } catch (Exception) { }
                 return Task.FromResult<DriverSettings?>(new DriverSettings(
                     ps.Duplex switch { Duplex.Vertical => DuplexMode.LongEdge, Duplex.Horizontal => DuplexMode.ShortEdge, _ => DuplexMode.Off },
-                    ps.Copies, ps.Collate, pg.Color, pg.Landscape, paperName));
+                    ps.Copies, ps.Collate, pg.Color, pg.Landscape, paperName, NameOf(media, PrintTicketMedia.Current(printer, outBuf))));
             }
         }
         finally
         {
             if (hDevMode != IntPtr.Zero) GlobalFree(hDevMode);
             if (outBuf != IntPtr.Zero) Marshal.FreeHGlobal(outBuf);
+            if (preload != IntPtr.Zero) Marshal.FreeHGlobal(preload);
             ClosePrinter(hPrinter);
         }
     }
@@ -125,6 +142,18 @@ sealed class WindowsPrintBackend : IPrintBackend
             DuplexMode.ShortEdge => Duplex.Horizontal,
             _ => Duplex.Simplex,
         };
+        if (IdOf(MediaTypes(job.Printer), job.MediaType) is { } mediaId)
+        {
+            IntPtr h = ps.GetHdevmode();
+            byte[]? withMedia;
+            try { withMedia = PrintTicketMedia.With(job.Printer, GlobalLock(h), mediaId); GlobalUnlock(h); }
+            finally { GlobalFree(h); }
+            if (withMedia != null)
+            {
+                IntPtr nh = ToHGlobal(withMedia);
+                try { ps.SetHdevmode(nh); } finally { GlobalFree(nh); }
+            }
+        }
         if (Environment.GetEnvironmentVariable("PDFUNPLUGGED_PRINT_TO_FILE") is { Length: > 0 } toFile)
         {
             ps.PrintToFile = true;          // used by tests with "Microsoft Print to PDF"
@@ -217,6 +246,33 @@ sealed class WindowsPrintBackend : IPrintBackend
     [DllImport("winspool.drv", CharSet = CharSet.Unicode, SetLastError = true)]
     static extern int DocumentProperties(IntPtr hwnd, IntPtr hPrinter, string deviceName, IntPtr devModeOutput, IntPtr devModeInput, int mode);
 
+    // ------------------------------------------------------------------ paper type (Print Schema PageMediaType)
+
+    readonly Dictionary<string, List<PrintTicketMedia.Option>> _media = new();
+
+    /// <summary>The driver's paper types, e.g. "Plain Paper", "Coated 1", "Heavy 2". Cached per printer.</summary>
+    List<PrintTicketMedia.Option> MediaTypes(string printer)
+    {
+        lock (_media)
+            return _media.TryGetValue(printer, out var cached) ? cached : _media[printer] = PrintTicketMedia.List(printer);
+    }
+
+    static string? NameOf(List<PrintTicketMedia.Option> media, System.Xml.Linq.XName? id) =>
+        id == null ? null : media.FirstOrDefault(m => m.Name == id)?.Display;
+
+    static System.Xml.Linq.XName? IdOf(List<PrintTicketMedia.Option> media, string? display) =>
+        display == null ? null : media.FirstOrDefault(m => m.Display == display)?.Name;
+
+    /// <summary>Copies a DEVMODE into new movable global memory, as PrinterSettings.SetHdevmode expects.</summary>
+    static IntPtr ToHGlobal(byte[] devmode)
+    {
+        IntPtr h = GlobalAlloc(0x0042 /* GMEM_MOVEABLE | GMEM_ZEROINIT */, (UIntPtr)devmode.Length);
+        Marshal.Copy(devmode, 0, GlobalLock(h), devmode.Length);
+        GlobalUnlock(h);
+        return h;
+    }
+
+    [DllImport("kernel32.dll")] static extern IntPtr GlobalAlloc(uint flags, UIntPtr bytes);
     [DllImport("kernel32.dll")] static extern IntPtr GlobalLock(IntPtr h);
     [DllImport("kernel32.dll")] static extern bool GlobalUnlock(IntPtr h);
     [DllImport("kernel32.dll")] static extern IntPtr GlobalFree(IntPtr h);

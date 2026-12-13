@@ -55,4 +55,16 @@ public class DriverSettingsTests
         DriverSettings.Apply(o, Before with { Color = false }, Before with { Color = true });
         Assert.False(o.Grayscale);
     }
+
+    [Fact]
+    public void Apply_PaperTypeChosenInDriver_Propagates()
+    {
+        var o = new PrintOptions();
+        DriverSettings.Apply(o, Before with { MediaType = "Plain" }, Before with { MediaType = "Heavy 1" });
+        Assert.Equal("Heavy 1", o.MediaType);
+    }
+
+    [Fact]
+    public void FromOptions_CarriesPaperType()
+        => Assert.Equal("Coated", DriverSettings.FromOptions(new PrintOptions { MediaType = "Coated" }, "A4").MediaType);
 }

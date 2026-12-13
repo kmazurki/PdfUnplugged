@@ -14,6 +14,8 @@ public sealed class PrintJob
     public bool Grayscale { get; set; }
     /// <summary>CUPS media name (e.g. "A4"); null = let every page choose paper by its own size.</summary>
     public string? Media { get; set; }
+    /// <summary>Paper type (driver choice such as Plain, Coated, Heavy); null = printer default.</summary>
+    public string? MediaType { get; set; }
     public string Title { get; set; } = "PDF";
     /// <summary>Driver (PPD) options chosen in the Properties dialog.</summary>
     public Dictionary<string, string> DriverOptions { get; set; } = new();
@@ -120,6 +122,7 @@ public static class Cups
         });
         if (job.Grayscale) O("print-color-mode=monochrome");
         if (!string.IsNullOrEmpty(job.Media)) O("media=" + job.Media);
+        if (!string.IsNullOrEmpty(job.MediaType)) O("MediaType=" + job.MediaType);
         O("print-scaling=none"); // sheets are already composed at paper size
         foreach (var (k, v) in job.DriverOptions) O($"{k}={v}");
         a.Add("--");

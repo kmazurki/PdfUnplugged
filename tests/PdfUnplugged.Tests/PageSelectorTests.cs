@@ -87,6 +87,7 @@ public class PrintOptionsTests
         Assert.Equal(DuplexMode.LongEdge, o.Duplex);
         Assert.Equal(Orient.Auto, o.Orientation);
         Assert.Equal(1, o.Copies);
+        Assert.Null(o.MediaType); // → the printer's own default paper type
     }
 
     [Fact]

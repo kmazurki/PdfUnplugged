@@ -11,7 +11,7 @@ sealed class CupsPrintBackend : IPrintBackend
     // Most drivers cannot print the outermost ~4 mm; CUPS does not report it through the CLI.
     const float AssumedMargin = 12;
     static readonly HashSet<string> HandledByDialog = new(StringComparer.OrdinalIgnoreCase)
-        { "PageSize", "PageRegion", "Duplex", "sides", "ColorModel", "print-color-mode", "Collate" };
+        { "PageSize", "PageRegion", "Duplex", "sides", "ColorModel", "print-color-mode", "Collate", "MediaType" };
 
     public IReadOnlyList<string> Printers()
     {
@@ -44,7 +44,9 @@ sealed class CupsPrintBackend : IPrintBackend
         }
         bool duplex = opts.Any(o => (o.Key is "Duplex" or "sides") && o.Choices.Count > 1);
         bool color = opts.FirstOrDefault(o => o.Key == "ColorModel") is not { } cm || cm.Choices.Any(c => !c.Contains("Gray", StringComparison.OrdinalIgnoreCase) && !c.Contains("Mono", StringComparison.OrdinalIgnoreCase) && !c.Contains("Black", StringComparison.OrdinalIgnoreCase));
-        return new PrinterCaps(papers, def, duplex, color, (AssumedMargin, AssumedMargin, AssumedMargin, AssumedMargin));
+        var media = opts.FirstOrDefault(o => o.Key == "MediaType"); // the standard PPD paper-type option
+        return new PrinterCaps(papers, def, duplex, color, (AssumedMargin, AssumedMargin, AssumedMargin, AssumedMargin),
+            media?.Choices ?? [], media?.Default);
     }
 
     static string Pretty(string name)

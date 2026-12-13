@@ -33,6 +33,8 @@ sealed class PrintWindow : Window
     readonly Button _advanced = new() { Content = "Advanced" };
     readonly NumericUpDown _copies = Dlg.Number(1, 1, 999, 1, "0");
     readonly CheckBox _collate = new() { Content = "Collate" };
+    readonly ComboBox _mediaType = new() { MinWidth = 170, MaxWidth = 260 };
+    readonly StackPanel _mediaRow = new() { Orientation = Orientation.Horizontal, Spacing = 8, Margin = new Thickness(18, 0, 0, 0), IsVisible = false };
     readonly CheckBox _gray = new() { Content = "Print in grayscale (black and white)" };
     readonly CheckBox _saveInk = new() { Content = "Save ink/toner" };
 
@@ -193,10 +195,14 @@ sealed class PrintWindow : Window
                     Children =
                     {
                         Dlg.Docked(H(14, _gray, _saveInk, Info("Save ink/toner prints colours lighter. Grayscale prints everything in shades of grey.")), Dock.Right),
-                        H(8, L("Copies:"), _copies, _collate),
+                        H(8, L("Copies:"), _copies, _collate, _mediaRow),
                     },
                 }),
         };
+
+        _mediaRow.Children.Add(L("Paper type:"));
+        _mediaRow.Children.Add(_mediaType);
+        ToolTip.SetTip(_mediaType, "The kind of paper loaded (plain, coated, heavy…), as your printer's driver names it.");
 
         var pages = Group("Pages to Print", V(8,
             H(18, _all, _current, H(8, _range, _rangeText)),
@@ -383,6 +389,7 @@ sealed class PrintWindow : Window
     {
         _o.Copies = (int)(_copies.Value ?? 1);
         _o.Collate = _collate.IsChecked == true;
+        _o.MediaType = _mediaRow.IsVisible ? _mediaType.SelectedItem as string : null;
         _o.Grayscale = _gray.IsChecked == true;
         _o.SaveInk = _saveInk.IsChecked == true;
         _o.Scope = _current.IsChecked == true ? PageScope.Current : _range.IsChecked == true ? PageScope.Range : PageScope.All;
@@ -455,6 +462,7 @@ sealed class PrintWindow : Window
             _rows.Value = r;
         };
         _rangeText.TextChanged += (_, _) => Changed();
+        _mediaType.SelectionChanged += (_, _) => { if (!_loading) Changed(); };
         _printer.SelectionChanged += async (_, _) => { if (!_loading) await PrinterChanged(); };
         _props.Click += async (_, _) =>
         {
@@ -473,6 +481,7 @@ sealed class PrintWindow : Window
             (_o.Duplex == DuplexMode.ShortEdge ? _shortEdge : _longEdge).IsChecked = true;
             (_o.Orientation switch { Orient.Portrait => _oPortrait, Orient.Landscape => _oLandscape, _ => _oAuto }).IsChecked = true;
             _loading = false;
+            FillMediaTypes();
             UpdateEnablement();
             Changed();
         };
@@ -524,10 +533,24 @@ sealed class PrintWindow : Window
         try { _caps = await Task.Run(() => _backend.Caps(p)); }
         catch (Exception ex) { _status.Text = $"Couldn't read the printer's settings: {ex.Message}"; }
         if (_printer.SelectedItem as string != p) return; // another printer was picked meanwhile
+        FillMediaTypes();
         if (!_caps.CanDuplex && !OperatingSystem.IsWindows()) _duplex.IsChecked = false;
         if (_o.Mode == SizingMode.Booklet) SyncBookletDuplex();
         UpdateEnablement();
         Changed();
+    }
+
+    /// <summary>Lists the printer's paper types; keeps the chosen one if this printer has it, else its default.</summary>
+    void FillMediaTypes()
+    {
+        var types = _caps.MediaTypes ?? [];
+        bool was = _loading;
+        _loading = true;
+        _mediaType.ItemsSource = types;
+        _mediaType.SelectedItem = types.Contains(_o.MediaType ?? "") ? _o.MediaType
+            : types.Contains(_caps.DefaultMediaType ?? "") ? _caps.DefaultMediaType : types.FirstOrDefault();
+        _mediaRow.IsVisible = types.Count > 0;
+        _loading = was;
     }
 
     AppSettings.PageSetup Setup
@@ -690,6 +713,7 @@ sealed class PrintWindow : Window
                     Collate = o.Collate,
                     Duplex = o.Duplex,
                     Grayscale = o.Grayscale,
+                    MediaType = o.MediaType,
                     Media = o.PaperSourceByPdfSize && o.Mode == SizingMode.Size ? null : Paper.Name,
                     Title = Path.GetFileName(_doc.Path ?? "PDF"),
                 };
@@ -732,6 +756,7 @@ sealed class PrintWindow : Window
             case "landscape": _oLandscape.IsChecked = true; break;
             case "help": _ = Ui.Message(this, HelpText, "Print Help"); break;
             case "fit": _fit.IsChecked = true; break;
+            case "paper": _mediaType.SelectedItem = v; break;
             case "more": _moreToggle?.Invoke(); break;
             case "copies":
                 _copies.Value = decimal.Parse(v);

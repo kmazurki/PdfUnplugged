@@ -50,6 +50,8 @@ public sealed class PrintOptions
     public bool BindingRight { get; set; }
 
     public DuplexMode Duplex { get; set; } = DuplexMode.LongEdge;
+    /// <summary>Paper type as the printer names it (e.g. "Coated", "Heavy 1"); null = the printer's default.</summary>
+    public string? MediaType { get; set; }
     public Orient Orientation { get; set; } = Orient.Auto;
 
     public bool PrintAsImage { get; set; }

@@ -80,4 +80,16 @@ public class CupsTests
         Assert.Contains("sides=one-sided", args);
         Assert.DoesNotContain("print-color-mode=monochrome", args);
     }
+
+    [Fact]
+    public void LpArgs_MediaType_IsSentAsPpdOption()
+    {
+        var args = Cups.LpArgs(new PrintJob { Printer = "P", Media = "A4", MediaType = "Coated" }, "f.pdf");
+        int i = Array.IndexOf(args, "MediaType=Coated");
+        Assert.True(i > 0 && args[i - 1] == "-o");
+    }
+
+    [Fact]
+    public void LpArgs_NoMediaType_LeavesPrinterDefault()
+        => Assert.DoesNotContain(Cups.LpArgs(new PrintJob { Printer = "P" }, "f.pdf"), a => a.StartsWith("MediaType="));
 }

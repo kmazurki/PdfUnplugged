@@ -15,7 +15,10 @@ public sealed record PrinterCaps(
     bool CanDuplex,
     bool SupportsColor,
     /// <summary>Unprintable edge of the default paper in points: left, top, right, bottom.</summary>
-    (float L, float T, float R, float B) HardMargins);
+    (float L, float T, float R, float B) HardMargins,
+    /// <summary>Paper types the driver offers (Plain, Coated, Heavy…); empty when it lists none.</summary>
+    IReadOnlyList<string>? MediaTypes = null,
+    string? DefaultMediaType = null);
 
 /// <summary>Everything needed to send one composed document to a printer.</summary>
 /// <param name="ReadyFile">A finished PDF to send as is (CUPS raster jobs); the backend deletes it when done.</param>
