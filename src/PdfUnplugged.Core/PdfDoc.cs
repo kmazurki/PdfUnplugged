@@ -4,7 +4,10 @@ using PDFiumCore;
 
 namespace PdfUnplugged.Core;
 
-public sealed class PdfOpenException(string message) : Exception(message);
+public sealed class PdfOpenException(string message, bool needsPassword = false) : Exception(message)
+{
+    public bool NeedsPassword { get; } = needsPassword;
+}
 
 /// <summary>A search match: rectangles in PDF points, top-left page origin.</summary>
 public sealed record SearchHit(int Page, RectangleF[] Rects);
@@ -50,6 +53,8 @@ public sealed class PdfDoc : IDisposable
             if (doc == null || doc.__Instance == IntPtr.Zero)
             {
                 ulong err = fpdfview.FPDF_GetLastError();
+                if (err == 4)
+                    throw new PdfOpenException(password == null ? "This PDF is password protected." : "Wrong password.", needsPassword: true);
                 throw new PdfOpenException(err switch
                 {
                     2 => "The file could not be found or opened.",
