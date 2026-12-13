@@ -26,7 +26,9 @@ public interface IPrintBackend
     string? DefaultPrinter();
     PrinterCaps Caps(string printer);
     /// <summary>Shows the printer's own settings. Returns false if nothing changed.</summary>
-    Task<bool> ShowProperties(Window owner, string printer);
+    /// <summary>Shows the printer's own settings, preloaded with <paramref name="current"/>.
+    /// Returns the settings as the user left them, or null if cancelled.</summary>
+    Task<DriverSettings?> ShowProperties(Window owner, string printer, DriverSettings current);
     /// <summary>Sends the job; throws with a readable message on failure.</summary>
     Task Print(PrintRequest request);
 

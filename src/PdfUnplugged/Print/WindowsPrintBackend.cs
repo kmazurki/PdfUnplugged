@@ -61,25 +61,47 @@ sealed class WindowsPrintBackend : IPrintBackend
         return new PrinterCaps(papers, def, duplex, color, margins);
     }
 
-    public Task<bool> ShowProperties(Window owner, string printer)
+    public Task<DriverSettings?> ShowProperties(Window owner, string printer, DriverSettings current)
     {
         var ps = For(printer);
         IntPtr hwnd = owner.TryGetPlatformHandle()?.Handle ?? IntPtr.Zero;
-        if (!OpenPrinter(printer, out var hPrinter, IntPtr.Zero)) return Task.FromResult(false);
+        if (!OpenPrinter(printer, out var hPrinter, IntPtr.Zero)) return Task.FromResult<DriverSettings?>(null);
         IntPtr hDevMode = IntPtr.Zero, outBuf = IntPtr.Zero;
         try
         {
-            hDevMode = ps.GetHdevmode(ps.DefaultPageSettings);
+            lock (ps)
+            {
+                // Preload the driver dialog with what the print dialog shows now.
+                try
+                {
+                    ps.Duplex = current.Duplex switch { DuplexMode.LongEdge => Duplex.Vertical, DuplexMode.ShortEdge => Duplex.Horizontal, _ => Duplex.Simplex };
+                    ps.Copies = (short)Math.Clamp(current.Copies, 1, short.MaxValue);
+                    ps.Collate = current.Collate;
+                }
+                catch (Exception) { /* a driver may reject a value; its own default stays */ }
+                var pg = ps.DefaultPageSettings; // a fresh copy each time it is read
+                pg.Color = current.Color;
+                pg.Landscape = current.Landscape;
+                if (ps.PaperSizes.Cast<PaperSize>().FirstOrDefault(x => x.PaperName == current.PaperName) is { } paper) pg.PaperSize = paper;
+                hDevMode = ps.GetHdevmode(pg);
+            }
             IntPtr inPtr = GlobalLock(hDevMode);
             int size = DocumentProperties(hwnd, hPrinter, printer, IntPtr.Zero, IntPtr.Zero, 0);
-            if (size <= 0) return Task.FromResult(false);
+            if (size <= 0) return Task.FromResult<DriverSettings?>(null);
             outBuf = Marshal.AllocHGlobal(size);
             int r = DocumentProperties(hwnd, hPrinter, printer, outBuf, inPtr, DM_IN_BUFFER | DM_IN_PROMPT | DM_OUT_BUFFER);
             GlobalUnlock(hDevMode);
-            if (r != IDOK) return Task.FromResult(false);
-            ps.SetHdevmode(outBuf);
-            ps.DefaultPageSettings.SetHdevmode(outBuf);
-            return Task.FromResult(true);
+            if (r != IDOK) return Task.FromResult<DriverSettings?>(null);
+            lock (ps)
+            {
+                ps.SetHdevmode(outBuf); // keeps the driver's private settings for printing
+                var pg = ps.DefaultPageSettings;
+                string? paperName = null;
+                try { paperName = pg.PaperSize.PaperName; } catch (Exception) { }
+                return Task.FromResult<DriverSettings?>(new DriverSettings(
+                    ps.Duplex switch { Duplex.Vertical => DuplexMode.LongEdge, Duplex.Horizontal => DuplexMode.ShortEdge, _ => DuplexMode.Off },
+                    ps.Copies, ps.Collate, pg.Color, pg.Landscape, paperName));
+            }
         }
         finally
         {

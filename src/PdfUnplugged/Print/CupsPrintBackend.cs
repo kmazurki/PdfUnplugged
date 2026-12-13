@@ -59,13 +59,14 @@ sealed class CupsPrintBackend : IPrintBackend
         return name;
     }
 
-    public async Task<bool> ShowProperties(Window owner, string printer)
+    // Duplex, colour and paper are left to the print dialog (HandledByDialog), so nothing comes back changed.
+    public async Task<DriverSettings?> ShowProperties(Window owner, string printer, DriverSettings current)
     {
         var opts = Options(printer).Where(o => !HandledByDialog.Contains(o.Key)).ToList();
         if (!App.Settings.DriverOptions.TryGetValue(printer, out var chosen))
             App.Settings.DriverOptions[printer] = chosen = new();
         var dlg = new DriverOptionsWindow(printer, opts, chosen);
-        return await dlg.ShowDialog<bool>(owner);
+        return await dlg.ShowDialog<bool>(owner) ? current : null;
     }
 
     public async Task Print(PrintRequest req)

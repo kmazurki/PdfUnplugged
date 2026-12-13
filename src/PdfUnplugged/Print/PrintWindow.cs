@@ -454,7 +454,23 @@ sealed class PrintWindow : Window
         _printer.SelectionChanged += async (_, _) => { if (!_loading) await PrinterChanged(); };
         _props.Click += async (_, _) =>
         {
-            if (_printer.SelectedItem is string p && await _backend.ShowProperties(this, p)) await PrinterChanged(force: true);
+            if (_printer.SelectedItem is not string p) return;
+            ReadControls();
+            var before = DriverSettings.FromOptions(_o, Paper.Name);
+            var after = await _backend.ShowProperties(this, p, before);
+            if (after == null) return;
+            // Take back whatever the user changed in the printer's own dialog (e.g. one-sided, copies, paper).
+            if (DriverSettings.Apply(_o, before, after) is { } paper && _caps.Papers.Any(x => x.Name == paper)) Setup.Paper = paper;
+            _loading = true;
+            _copies.Value = _o.Copies;
+            _collate.IsChecked = _o.Collate;
+            _gray.IsChecked = _o.Grayscale;
+            _duplex.IsChecked = _o.Duplex != DuplexMode.Off;
+            (_o.Duplex == DuplexMode.ShortEdge ? _shortEdge : _longEdge).IsChecked = true;
+            (_o.Orientation switch { Orient.Portrait => _oPortrait, Orient.Landscape => _oLandscape, _ => _oAuto }).IsChecked = true;
+            _loading = false;
+            UpdateEnablement();
+            Changed();
         };
         _advanced.Click += async (_, _) => { await new AdvancedWindow(_o).ShowDialog<bool>(this); Changed(); };
         _slider.PropertyChanged += (_, e) =>
