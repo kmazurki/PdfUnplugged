@@ -34,23 +34,28 @@ sealed class PrintWindow : Window
 
     // ---- controls ----
     readonly ComboBox _printer = new() { MinWidth = 300, HorizontalAlignment = HorizontalAlignment.Stretch };
-    readonly Button _props = new() { Content = "Properties" };
-    readonly Button _advanced = new() { Content = "Advanced" };
+    readonly Button _props = new() { Content = "Printer settings…" };
+    readonly Button _advanced = new() { Content = "More…" };
     readonly NumericUpDown _copies = Dlg.Number(1, 1, 999, 1, "0");
     readonly CheckBox _collate = new() { Content = "Collate" };
     readonly ComboBox _mediaType = new() { MinWidth = 170, MaxWidth = 260 };
     readonly StackPanel _mediaRow = new() { Orientation = Orientation.Horizontal, Spacing = 8, Margin = new Thickness(18, 0, 0, 0), IsVisible = false };
-    readonly CheckBox _gray = new() { Content = "Print in grayscale (black and white)" };
-    readonly CheckBox _saveInk = new() { Content = "Save ink/toner" };
+    readonly CheckBox _gray = new() { Content = "Black and white" };
+    readonly CheckBox _saveInk = new() { Content = "Economy (lighter colours)" };
 
     readonly RadioButton _all = new() { Content = "All", GroupName = "pages" };
     readonly RadioButton _current = new() { Content = "Current page", GroupName = "pages" };
-    readonly RadioButton _range = new() { Content = "Pages", GroupName = "pages" };
+    readonly RadioButton _range = new() { Content = "Range", GroupName = "pages" };
     readonly TextBox _rangeText = new() { Width = 190 };
-    readonly ComboBox _subset = new() { ItemsSource = new[] { "All pages in range", "Odd pages only", "Even pages only" }, Width = 190 };
-    readonly CheckBox _reverse = new() { Content = "Reverse pages" };
+    readonly ComboBox _subset = new() { ItemsSource = new[] { "Every page", "Odd pages only", "Even pages only" }, Width = 190 };
+    readonly CheckBox _reverse = new() { Content = "Last page first" };
 
-    readonly ToggleButton[] _modeButtons;
+    /// <summary>Layout modes, in <see cref="SizingMode"/> order.</summary>
+    readonly ComboBox _layoutMode = new()
+    {
+        ItemsSource = new[] { "One page per sheet", "Poster (one page over several sheets)", "Several pages per sheet", "Booklet (fold and staple)" },
+        MinWidth = 280,
+    };
     /// <summary>Remembered while the app runs; every app start begins from the defaults (system printer,
     /// all pages, Size/Fit, two-sided, auto orientation, 1 copy).</summary>
     static PrintOptions SessionOptions = new();
@@ -60,35 +65,35 @@ sealed class PrintWindow : Window
     Action? _moreToggle;
     readonly TextBlock _scaleLine = new() { Foreground = new SolidColorBrush(AvColor.FromRgb(0x55, 0x55, 0x55)) };
     // Size
-    readonly RadioButton _fit = new() { Content = "Fit", GroupName = "fit" };
-    readonly RadioButton _actual = new() { Content = "Actual size", GroupName = "fit" };
-    readonly RadioButton _shrink = new() { Content = "Shrink oversized pages", GroupName = "fit" };
-    readonly RadioButton _custom = new() { Content = "Custom Scale:", GroupName = "fit" };
+    readonly RadioButton _fit = new() { Content = "Fit to paper", GroupName = "fit" };
+    readonly RadioButton _actual = new() { Content = "100% (no scaling)", GroupName = "fit" };
+    readonly RadioButton _shrink = new() { Content = "Shrink only if too big", GroupName = "fit" };
+    readonly RadioButton _custom = new() { Content = "Scale:", GroupName = "fit" };
     readonly NumericUpDown _customScale = Dlg.Number(100, 1, 1000, 5, "0");
-    readonly CheckBox _paperBySize = new() { Content = "Choose paper source by PDF page size" };
+    readonly CheckBox _paperBySize = new() { Content = "Use the paper tray that matches each page's size" };
     // Poster
     readonly NumericUpDown _tileScale = Dlg.Number(100, 1, 10000, 10, "0");
     readonly NumericUpDown _overlap = Dlg.Number(0, 0, 200, Units.Metric ? 1 : 0.05, Units.Metric ? "0.#" : "0.00");
-    readonly CheckBox _cutMarks = new() { Content = "Cut marks" };
-    readonly CheckBox _labels = new() { Content = "Labels" };
-    readonly CheckBox _onlyLarge = new() { Content = "Tile only large pages" };
+    readonly CheckBox _cutMarks = new() { Content = "Trim marks" };
+    readonly CheckBox _labels = new() { Content = "Sheet numbers" };
+    readonly CheckBox _onlyLarge = new() { Content = "Only pages bigger than the paper" };
     // Multiple
     readonly ComboBox _perSheet = new() { ItemsSource = new[] { "2", "4", "6", "9", "16", "Custom" }, Width = 100 };
     readonly NumericUpDown _cols = Dlg.Number(2, 1, 10, 1, "0");
     readonly NumericUpDown _rows = Dlg.Number(2, 1, 10, 1, "0");
-    readonly ComboBox _order = new() { ItemsSource = new[] { "Horizontal", "Horizontal Reversed", "Vertical", "Vertical Reversed" }, Width = 190 };
-    readonly CheckBox _border = new() { Content = "Print page border" };
+    readonly ComboBox _order = new() { ItemsSource = new[] { "Across, then down", "Across from the right", "Down, then across", "Down from the right" }, Width = 190 };
+    readonly CheckBox _border = new() { Content = "Frame each page" };
     // Booklet
-    readonly ComboBox _bookletSubset = new() { ItemsSource = new[] { "Both sides", "Front side only", "Back side only" }, Width = 190 };
+    readonly ComboBox _bookletSubset = new() { ItemsSource = new[] { "Both sides", "Fronts only", "Backs only" }, Width = 190 };
     readonly NumericUpDown _sheetFrom = Dlg.Number(1, 1, 9999, 1, "0");
     readonly NumericUpDown _sheetTo = Dlg.Number(9999, 1, 9999, 1, "0");
     int _bookletSheets;
     readonly ComboBox _binding = new() { ItemsSource = new[] { "Left", "Right" }, Width = 100 };
 
-    readonly CheckBox _duplex = new() { Content = "Print on both sides of paper" };
+    readonly CheckBox _duplex = new() { Content = "Print on both sides" };
     readonly RadioButton _longEdge = new() { Content = "Flip on long edge", GroupName = "flip" };
     readonly RadioButton _shortEdge = new() { Content = "Flip on short edge", GroupName = "flip" };
-    readonly RadioButton _oAuto = new() { Content = "Auto portrait/landscape", GroupName = "orient" };
+    readonly RadioButton _oAuto = new() { Content = "Automatic", GroupName = "orient" };
     readonly RadioButton _oPortrait = new() { Content = "Portrait", GroupName = "orient" };
     readonly RadioButton _oLandscape = new() { Content = "Landscape", GroupName = "orient" };
 
@@ -114,14 +119,11 @@ sealed class PrintWindow : Window
 
         Title = "Print";
         Width = 1060;
-        Height = 760;
+        Height = 800;
         MinWidth = 900;
         MinHeight = 640;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
         ShowInTaskbar = false;
-
-        _modeButtons = new[] { "Size", "Poster", "Multiple", "Booklet" }
-            .Select(t => new ToggleButton { Content = t, HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Center, Padding = new Thickness(0, 10) }).ToArray();
 
         Content = BuildLayout();
         LoadOptionsIntoControls();
@@ -132,21 +134,24 @@ sealed class PrintWindow : Window
 
     // ================================================================== layout
 
+    static readonly IBrush Heading = new SolidColorBrush(AvColor.FromRgb(0x2B, 0x4A, 0x6F));
+    static readonly IBrush Rule = new SolidColorBrush(AvColor.FromRgb(0xDD, 0xDD, 0xDD));
+
+    /// <summary>A settings section: a small heading over its controls, with a hairline above.</summary>
     static Border Group(string title, Control content, Control? titleExtra = null) => new()
     {
-        BorderBrush = new SolidColorBrush(AvColor.FromRgb(0xC8, 0xC8, 0xC8)),
-        BorderThickness = new Thickness(1),
-        Background = new SolidColorBrush(AvColor.FromRgb(0xF7, 0xF7, 0xF7)),
-        Padding = new Thickness(14, 8, 14, 10),
+        BorderBrush = Rule,
+        BorderThickness = new Thickness(0, 1, 0, 0),
+        Padding = new Thickness(0, 10, 0, 12),
         Child = new StackPanel
         {
-            Spacing = 6,
+            Spacing = 8,
             Children =
             {
                 new StackPanel
                 {
                     Orientation = Orientation.Horizontal, Spacing = 6,
-                    Children = { new TextBlock { Text = title, FontWeight = FontWeight.SemiBold, FontSize = 15 }, titleExtra ?? new Panel() },
+                    Children = { new TextBlock { Text = title.ToUpperInvariant(), FontWeight = FontWeight.SemiBold, FontSize = 12, Foreground = Heading, LetterSpacing = 0.8 }, titleExtra ?? new Panel() },
                 },
                 content,
             },
@@ -180,100 +185,86 @@ sealed class PrintWindow : Window
     {
         var help = new Button { Content = "Help", Foreground = Brushes.RoyalBlue, Background = Brushes.Transparent, Padding = new Thickness(2), Cursor = new Cursor(StandardCursorType.Hand) };
         help.Click += async (_, _) => await Ui.Message(this, HelpText, "Print Help");
-
-        var top = new Border
-        {
-            BorderBrush = new SolidColorBrush(AvColor.FromRgb(0xC8, 0xC8, 0xC8)), BorderThickness = new Thickness(1),
-            Background = new SolidColorBrush(AvColor.FromRgb(0xF7, 0xF7, 0xF7)), Padding = new Thickness(14, 10),
-            Child = V(10,
-                new DockPanel
-                {
-                    Children =
-                    {
-                        Dlg.Docked(H(4, help, Info("What each option does: see Help.")), Dock.Right),
-                        Dlg.Docked(L("Printer:"), Dock.Left),
-                        Dlg.Docked(H(8, _props, _advanced), Dock.Right),
-                        new Border { Margin = new Thickness(8, 0, 8, 0), Child = _printer },
-                    },
-                },
-                new DockPanel
-                {
-                    Children =
-                    {
-                        Dlg.Docked(H(14, _gray, _saveInk, Info("Save ink/toner prints colours lighter. Grayscale prints everything in shades of grey.")), Dock.Right),
-                        H(8, L("Copies:"), _copies, _collate, _mediaRow),
-                    },
-                }),
-        };
+        var pageSetup = new Button { Content = "Paper & margins…" };
+        pageSetup.Click += async (_, _) => await ShowPageSetup();
 
         _mediaRow.Children.Add(L("Paper type:"));
         _mediaRow.Children.Add(_mediaType);
+        _mediaRow.Margin = new Thickness(0);
         ToolTip.SetTip(_mediaType, "The kind of paper loaded (plain, coated, heavy…), as your printer's driver names it.");
 
-        var pages = Group("Pages to Print", V(8,
+        // ---- settings column (right)
+        var printer = Group("Printer", V(8,
+            _printer,
+            new WrapPanel { ItemSpacing = 8, LineSpacing = 6, Children = { _props, pageSetup, _advanced } },
+            new WrapPanel { ItemSpacing = 22, LineSpacing = 8, Children = { H(8, L("Copies:"), _copies, _collate), _mediaRow } },
+            H(18, _gray, _saveInk, Info("Economy prints colours lighter to save ink or toner. Black and white prints everything in shades of grey."))),
+            H(4, help, Info("What each option does: see Help.")));
+
+        printer.BorderThickness = new Thickness(0);
+        printer.Padding = new Thickness(0, 0, 0, 12);
+
+        var pages = Group("Pages", V(8,
             H(18, _all, _current, H(8, _range, _rangeText)),
-            MoreOptions(V(6, Dlg.Row("Odd or Even Pages:", _subset, 140), _reverse))));
+            MoreOptions(V(6, Dlg.Row("Which pages:", _subset, 110), _reverse))));
 
-        var modeGrid = new UniformGrid { Columns = 4, Rows = 1 };
-        foreach (var b in _modeButtons) { b.Margin = new Thickness(0, 0, 6, 0); modeGrid.Children.Add(b); }
-        var sizing = Group("Page Sizing & Handling", V(10, modeGrid, _modePanel, _scaleLine),
-            Info("Size: one page per sheet. Poster: one page across several sheets. Multiple: several pages per sheet. Booklet: fold-and-staple order."));
+        var layout = Group("Layout", V(10, _layoutMode, _modePanel),
+            Info("One page per sheet, a poster spread over several sheets, several pages on each sheet, or a booklet to fold and staple."));
 
-        var duplex = Group("Two-Sided Printing", V(6, _duplex, H(24, _longEdge, _shortEdge)));
+        var duplex = Group("Both sides", V(6, _duplex, H(24, _longEdge, _shortEdge)));
         var orient = Group("Orientation", H(24, _oAuto, _oPortrait, _oLandscape));
 
-        var left = V(8, pages, sizing, duplex, orient);
+        var settings = new ScrollViewer
+        {
+            HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
+            Padding = new Thickness(0, 0, 14, 0),
+            Content = V(0, printer, pages, layout, duplex, orient),
+        };
 
-        // Preview column
+        // ---- preview column (left)
         _previewPaper.Child = _preview;
         var prev = Ui.IconButton(Ui.Glyph.Left, "Previous sheet", () => StepPreview(-1));
         var next = Ui.IconButton(Ui.Glyph.Right, "Next sheet", () => StepPreview(+1));
-        var previewHost = _previewHost;
-        previewHost.Children.Add(_previewPaper);
-        var right = new Border
+        _previewHost.Children.Add(_previewPaper);
+        _paperSize.HorizontalAlignment = HorizontalAlignment.Center;
+        _docSize.HorizontalAlignment = HorizontalAlignment.Center;
+        _scaleLine.HorizontalAlignment = HorizontalAlignment.Center;
+        var preview = new Border
         {
-            BorderBrush = new SolidColorBrush(AvColor.FromRgb(0xC8, 0xC8, 0xC8)), BorderThickness = new Thickness(1),
-            Background = new SolidColorBrush(AvColor.FromRgb(0xF7, 0xF7, 0xF7)), Padding = new Thickness(14, 10),
+            Background = new SolidColorBrush(AvColor.FromRgb(0xEC, 0xEE, 0xF1)), CornerRadius = new CornerRadius(6),
+            Padding = new Thickness(14, 12),
             Child = V(8,
-                _docSize,
                 _paperSize,
-                previewHost,
+                _previewHost,
                 new DockPanel
                 {
                     HorizontalAlignment = HorizontalAlignment.Center,
                     Children = { Dlg.Docked(prev, Dock.Left), Dlg.Docked(next, Dock.Right), new Border { Margin = new Thickness(10, 0), Child = _slider } },
                 },
-                _sheetLabel),
+                _sheetLabel,
+                _scaleLine,
+                _docSize),
         };
 
-        var pageSetup = new Button { Content = "Page Setup..." };
-        pageSetup.Click += async (_, _) => await ShowPageSetup();
         var bottom = new DockPanel
         {
             Margin = new Thickness(0, 10, 0, 0),
             Children =
             {
-                Dlg.Docked(pageSetup, Dock.Left),
                 Dlg.Docked(H(8, _print, _cancel), Dock.Right),
-                new Border { Margin = new Thickness(14, 0), Child = _status },
+                new Border { Margin = new Thickness(0, 0, 14, 0), Child = _status },
             },
         };
 
-        var body = new Grid { ColumnDefinitions = new ColumnDefinitions("*,8,380") };
-        Grid.SetColumn(right, 2);
-        body.Children.Add(new ScrollViewer { Content = left, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled });
-        body.Children.Add(right);
+        var body = new Grid { ColumnDefinitions = new ColumnDefinitions("400,18,*") };
+        Grid.SetColumn(settings, 2);
+        body.Children.Add(preview);
+        body.Children.Add(settings);
 
         return new DockPanel
         {
-            Margin = new Thickness(10),
-            Children =
-            {
-                Dlg.Docked(top, Dock.Top),
-                Dlg.Docked(new Border { Height = 8 }, Dock.Top),
-                Dlg.Docked(bottom, Dock.Bottom),
-                body,
-            },
+            Margin = new Thickness(12),
+            Children = { Dlg.Docked(bottom, Dock.Bottom), body },
         };
     }
 
@@ -287,19 +278,19 @@ sealed class PrintWindow : Window
         _paperBySize);
 
     Control PosterPanel() => V(6,
-        Dlg.Row("Tile Scale:", H(6, _tileScale, L("%")), 110),
+        Dlg.Row("Enlarge to:", H(6, _tileScale, L("%")), 110),
         Dlg.Row("Overlap:", H(6, _overlap, L(Units.Name)), 110),
         H(24, _cutMarks, _labels, _onlyLarge));
 
     Control MultiplePanel() => V(6,
         Dlg.Row("Pages per sheet:", H(8, _perSheet, _cols, L("by"), _rows), 130),
-        Dlg.Row("Page order:", _order, 130),
+        Dlg.Row("Order:", _order, 130),
         _border);
 
     Control BookletPanel() => V(6,
-        Dlg.Row("Booklet subset:", _bookletSubset, 130),
-        Dlg.Row("Sheets from:", H(8, _sheetFrom, L("to"), _sheetTo), 130),
-        Dlg.Row("Binding:", _binding, 130));
+        Dlg.Row("Sides:", _bookletSubset, 130),
+        Dlg.Row("Sheets:", H(8, _sheetFrom, L("to"), _sheetTo), 130),
+        Dlg.Row("Spine on:", _binding, 130));
 
     /// <summary>A small "More Options ⌄" link that shows or hides <paramref name="body"/> (compact, not a big expander box).</summary>
     Control MoreOptions(Control body)
@@ -329,13 +320,13 @@ sealed class PrintWindow : Window
         : "No printers found. Is CUPS installed and a printer added?";
 
     const string HelpText =
-        "Printer — choose a printer. Properties opens the printer's own settings; Advanced lets you print as an image.\n\n" +
-        "Pages to Print — all pages, the page you are looking at, or a list such as 1-3, 7, 10-. More Options prints only odd or even pages, or in reverse order.\n\n" +
-        "Size — Fit scales each page to the paper, Actual size prints at 100%, Shrink only scales pages that are too large, Custom Scale uses your percentage.\n\n" +
-        "Poster — enlarges a page across several sheets. Overlap repeats a strip on neighbouring sheets; cut marks and labels help assembly.\n\n" +
-        "Multiple — prints several pages on each sheet in the order you choose.\n\n" +
-        "Booklet — orders pages so the stack can be folded in half and stapled. Print both sides, flipped on the short edge.\n\n" +
-        "Two-Sided Printing — flip on the long edge for book-style, short edge for calendar-style.";
+        "Printer — choose a printer. Printer settings opens the driver's own options; Paper & margins picks the paper size and margins; More… can send pages as images.\n\n" +
+        "Pages — every page, the one you are looking at, or a range such as 1-3, 7, 10-. More Options limits it to odd or even pages, or prints the last page first.\n\n" +
+        "One page per sheet — Fit to paper scales each page to the sheet, 100% prints it unscaled, Shrink only if too big leaves smaller pages alone, Scale uses your percentage.\n\n" +
+        "Poster — enlarges a page over several sheets. Overlap repeats a strip on neighbouring sheets; trim marks and sheet numbers help putting it together.\n\n" +
+        "Several pages per sheet — places pages in a grid, in the order you choose.\n\n" +
+        "Booklet — orders pages so the printed stack folds in half and staples into a booklet. Print on both sides, flipped on the short edge.\n\n" +
+        "Both sides — the dotted line on the preview shows the edge each sheet turns over on.";
 
     // ================================================================== options <-> controls
 
@@ -378,7 +369,10 @@ sealed class PrintWindow : Window
     void SetMode(SizingMode m)
     {
         _o.Mode = m;
-        for (int i = 0; i < _modeButtons.Length; i++) _modeButtons[i].IsChecked = i == (int)m;
+        bool was = _loading;
+        _loading = true;
+        _layoutMode.SelectedIndex = (int)m;
+        _loading = was;
         // Each panel is built once: its controls are shared fields and can have only one parent.
         _modePanel.Content = m switch
         {
@@ -448,11 +442,7 @@ sealed class PrintWindow : Window
 
     void WireEvents()
     {
-        for (int i = 0; i < _modeButtons.Length; i++)
-        {
-            int m = i;
-            _modeButtons[i].Click += (_, _) => SetMode((SizingMode)m);
-        }
+        _layoutMode.SelectionChanged += (_, _) => { if (!_loading && _layoutMode.SelectedIndex >= 0) SetMode((SizingMode)_layoutMode.SelectedIndex); };
         foreach (var c in new Control[] { _gray, _saveInk, _collate, _all, _current, _range, _reverse, _fit, _actual, _shrink, _custom, _paperBySize,
                      _cutMarks, _labels, _onlyLarge, _border, _duplex, _longEdge, _shortEdge, _oAuto, _oPortrait, _oLandscape })
             if (c is ToggleButton t) t.IsCheckedChanged += (_, _) => { UpdateEnablement(); Changed(); };
