@@ -3,3 +3,8 @@
 *.png binary
 *.ico binary
 *.icns binary
+*.command text eol=lf
+*.desktop text eol=lf
+*.plist text eol=lf
+build/linux/*.txt text eol=lf
+build/macos/*.txt text eol=lf
