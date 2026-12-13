@@ -10,7 +10,7 @@
 
 Options: --notes "text" or --notes-file FILE for the release notes (otherwise git opens your editor for
 the tag message); --dry-run shows what would happen. Nothing is pushed: the script prints the push command,
-and pushing the tag makes GitHub build, sign and publish the release.
+and pushing the tag makes GitHub build, test and publish the release.
 """
 import argparse, os, re, subprocess, sys
 

@@ -22,13 +22,11 @@ Get the latest version from the [Releases page](https://github.com/kmazurki/PdfU
 Each download contains a short README with install steps
 ([Windows](build/windows/README.txt), [macOS](build/macos/README.txt), [Linux](build/linux/README.txt)).
 
-The downloads are not yet code-signed, so Windows and macOS warn the first time you run them:
+The downloads are not code-signed, so Windows and macOS warn the first time you run them:
 
 - **Windows:** SmartScreen shows "Windows protected your PC": click **More info** > **Run anyway**.
 - **macOS:** the app is not notarised by Apple. Open it once, then go to **System Settings** >
   **Privacy & Security** and click **Open Anyway**.
-
-Windows signing is on its way through the SignPath Foundation; see the [code signing policy](CODE_SIGNING.md).
 
 ## Privacy
 
@@ -49,7 +47,7 @@ users rely on changes. To release:
 
 ```
 python build/bump.py minor           # or patch / major: sets the version, commits, tags with your notes
-git push origin main v1.2.0          # GitHub Actions builds, signs and publishes the release
+git push origin main v1.2.0          # GitHub Actions builds, tests and publishes the release
 ```
 
 ## Licence
