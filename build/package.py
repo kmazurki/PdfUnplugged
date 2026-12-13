@@ -75,6 +75,19 @@ def write_notices(out, rid):
                         (".NET runtime third-party notices", os.path.join(runtime, "THIRD-PARTY-NOTICES.TXT"))):
         with open(path, encoding="utf-8", errors="replace") as f:
             parts.append(f"\n\n{'=' * 78}\n{title}\n{'=' * 78}\n\n" + f.read().strip() + "\n")
+    # PDFium and the libraries inside it: the exact texts shipped with the PDFium build in this package.
+    pdfium = MAC_PDFIUM if rid.startswith("osx") else os.path.basename(nuget_dir("bblanchon.pdfium.win32"))
+    folder = os.path.join(ROOT, "build", "licenses", f"pdfium-{pdfium}")
+    if not os.path.isdir(folder):
+        sys.exit(f"missing licence texts for PDFium {pdfium}: copy LICENSE and licenses/ from the "
+                 f"chromium/{pdfium.split('.')[-1]} release of bblanchon/pdfium-binaries into {folder}")
+    for name in sorted(os.listdir(folder)):
+        raw = open(os.path.join(folder, name), "rb").read()
+        try: text = raw.decode("utf-8")
+        except UnicodeDecodeError: text = raw.decode("cp1252")
+        title = "PDFium binary build (bblanchon/pdfium-binaries)" if name == "pdfium-binaries.txt" else \
+            f"PDFium component: {name[:-4] if name.endswith('.txt') else name}"
+        parts.append(f"\n\n{'=' * 78}\n{title}\n{'=' * 78}\n\n" + text.replace("\r\n", "\n").strip() + "\n")
     with open(os.path.join(out, "THIRD-PARTY-NOTICES.txt"), "w", encoding="utf-8", newline="\r\n" if rid.startswith("win") else "\n") as f:
         f.write("".join(parts))
 

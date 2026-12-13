@@ -5,11 +5,13 @@ PDF Unplugged is built on the open-source software listed below. Thank you to it
 This file reproduces their licence notices as those licences require.
 
 PDFium (PDF rendering) — https://pdfium.googlesource.com/pdfium/
-  BSD 3-Clause License, with parts under the Apache License 2.0.
-  PDFium includes FreeType, Little CMS, libjpeg-turbo, OpenJPEG, libpng, zlib and Abseil under
-  their own permissive licences; full texts: https://pdfium.googlesource.com/pdfium/+/main/LICENSE
-  and the README.chromium/LICENSE files under https://pdfium.googlesource.com/pdfium/+/main/third_party/
-  Binary builds by Benoit Blanchon (https://github.com/bblanchon/pdfium-binaries), Apache License 2.0.
+  BSD 3-Clause License, with parts under the Apache License 2.0. PDFium contains FreeType, Little CMS,
+  libjpeg-turbo, OpenJPEG, libpng, zlib, Abseil, ICU and other libraries under their own licences.
+  The full text of every one of them is reproduced at the end of this file.
+  Binary builds by Benoit Blanchon (https://github.com/bblanchon/pdfium-binaries), MIT License.
+
+  Portions of this software are copyright © The FreeType Project (www.freetype.org). All rights reserved.
+  This software is based in part on the work of the Independent JPEG Group.
 
   Copyright 2014 The PDFium Authors
 

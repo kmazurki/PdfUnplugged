@@ -11,8 +11,28 @@ Written entirely by an AI (Claude, by Anthropic). It's ironic.
 
 ## Download and install
 
-Each release has a Windows installer and portable zip, a Linux tarball and macOS app bundles.
-See `build/windows/README.txt`, `build/linux/README.txt` and `build/macos/README.txt` for details.
+Get the latest version from the [Releases page](https://github.com/kmazurki/PdfUnplugged/releases/latest):
+
+| System | Download |
+|---|---|
+| Windows 10/11 (64-bit) | `…-win-x64-setup.exe` (installer) or `…-win-x64.zip` (portable) |
+| macOS 12 or later | `…-osx-arm64.zip` (Apple Silicon) or `…-osx-x64.zip` (Intel) |
+| Linux (64-bit) | `…-linux-x64.tar.gz` |
+
+Each download contains a short README with install steps
+([Windows](build/windows/README.txt), [macOS](build/macos/README.txt), [Linux](build/linux/README.txt)).
+
+The downloads are not yet code-signed, so Windows and macOS warn the first time you run them:
+
+- **Windows:** SmartScreen shows "Windows protected your PC": click **More info** > **Run anyway**.
+- **macOS:** the app is not notarised by Apple. Open it once, then go to **System Settings** >
+  **Privacy & Security** and click **Open Anyway**.
+
+Windows signing is on its way through the SignPath Foundation; see the [code signing policy](CODE_SIGNING.md).
+
+## Privacy
+
+PDF Unplugged never connects to the internet. No telemetry, no update check, no accounts.
 
 ## Build
 
@@ -22,6 +42,8 @@ Requires the .NET 10 SDK.
 dotnet test tests/PdfUnplugged.Tests
 python build/package.py        # all packages into dist/ (the Windows installer needs Inno Setup 6)
 ```
+
+Releases are built by GitHub Actions from a version tag (see [release.yml](.github/workflows/release.yml)).
 
 ## Licence
 
