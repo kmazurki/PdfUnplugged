@@ -48,6 +48,19 @@ public class PdfDocTests
     }
 
     [Fact]
+    public unsafe void RenderRegionInto_Rgba_SwapsRedAndBlue()
+    {
+        using var d = PdfDoc.Open(TestPdf.CreateNoText()); // blue square
+        const int w = 200, h = 283;
+        var px = new byte[w * h * 4];
+        fixed (byte* p = px)
+            d.RenderRegionInto((IntPtr)p, w * 4, 0, w, h, 0, 0, w, h, order: PixelOrder.Rgba);
+        int i = (200 * w + 60) * 4;
+        Assert.Equal(new byte[] { 0, 0, 255, 255 }, px[i..(i + 4)]); // R, G, B, A
+        Assert.Equal(new byte[] { 255, 255, 255, 255 }, px[..4]);    // white paper
+    }
+
+    [Fact]
     public void Find_HelloPage2_ReturnsOneHitOnPage1()
     {
         using var d = PdfDoc.Open(TestPdf.Create(3));

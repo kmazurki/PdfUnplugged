@@ -34,13 +34,17 @@ public sealed record RenderedImage(int Width, int Height, int Stride, byte[] Pix
     }
 }
 
+/// <summary>Byte order of rendered pixels. <see cref="Rgba"/> is what Android bitmaps hold; it is drawn without
+/// sub-pixel (LCD) text, which shows coloured fringes on phone screens and when the phone is turned.</summary>
+public enum PixelOrder { Bgra, Rgba }
+
 /// <summary>Thin wrapper over PDFium. PDFium is not re-entrant, so every call holds one global lock.</summary>
 public sealed class PdfDoc : IDisposable
 {
     internal static readonly object Gate = new();
     static bool _initialised;
 
-    internal const int FPDF_ANNOT = 0x01, FPDF_LCD_TEXT = 0x02, FPDF_GRAYSCALE = 0x08, FPDF_PRINTING = 0x800;
+    internal const int FPDF_ANNOT = 0x01, FPDF_LCD_TEXT = 0x02, FPDF_GRAYSCALE = 0x08, FPDF_REVERSE_BYTE_ORDER = 0x10, FPDF_PRINTING = 0x800;
     internal const int FPDFBitmap_Gray = 1, FPDFBitmap_BGRA = 4;
 
     FpdfDocumentT? _doc;
@@ -137,9 +141,9 @@ public sealed class PdfDoc : IDisposable
         return new RenderedImage(bmpW, bmpH, stride, pixels);
     }
 
-    /// <summary>Renders part of a page straight into caller-owned BGRA memory (e.g. a locked bitmap): no extra copy.</summary>
+    /// <summary>Renders part of a page straight into caller-owned 32-bit memory (e.g. a locked bitmap): no extra copy.</summary>
     public void RenderRegionInto(IntPtr buffer, int stride, int index, int fullW, int fullH, int offX, int offY, int bmpW, int bmpH,
-        bool grayscale = false, bool forPrint = false)
+        bool grayscale = false, bool forPrint = false, PixelOrder order = PixelOrder.Bgra)
     {
         lock (Gate)
         {
@@ -150,7 +154,9 @@ public sealed class PdfDoc : IDisposable
                 var page = fpdfview.FPDF_LoadPage(Handle, index);
                 try
                 {
-                    int flags = FPDF_ANNOT | (grayscale ? FPDF_GRAYSCALE : 0) | (forPrint ? FPDF_PRINTING : FPDF_LCD_TEXT);
+                    int flags = FPDF_ANNOT | (grayscale ? FPDF_GRAYSCALE : 0)
+                        | (order == PixelOrder.Rgba ? FPDF_REVERSE_BYTE_ORDER : 0)
+                        | (forPrint ? FPDF_PRINTING : order == PixelOrder.Bgra ? FPDF_LCD_TEXT : 0);
                     fpdfview.FPDF_RenderPageBitmap(pb, page, -offX, -offY, Math.Max(1, fullW), Math.Max(1, fullH), 0, flags);
                 }
                 finally { fpdfview.FPDF_ClosePage(page); }
