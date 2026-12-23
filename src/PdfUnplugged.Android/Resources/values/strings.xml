@@ -38,6 +38,11 @@
   <string name="cannot_open">Couldn\'t open this file</string>
   <string name="gone">The file has been moved or deleted, or the app it belongs to no longer allows access to it.</string>
   <string name="cannot_share">Couldn\'t share this file</string>
+  <string name="copy">Copy</string>
+  <string name="select_page">Select page</string>
+  <string name="copied">Copied</string>
+  <string name="too_much_text">That is too much text for the clipboard. Select less.</string>
+  <string name="no_text">This page has no text to select.</string>
   <string name="ok">OK</string>
   <string name="cancel">Cancel</string>
   <string name="open">Open</string>

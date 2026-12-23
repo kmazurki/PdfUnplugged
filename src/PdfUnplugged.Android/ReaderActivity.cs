@@ -29,7 +29,7 @@ public sealed class ReaderActivity : BaseActivity
     View _topBar = null!, _pill = null!, _busy = null!;
     Button _pageNumber = null!;
     FindController _find = null!;
-    BackHandler _closeFind = null!;
+    BackHandler _closeFind = null!, _clearSelection = null!;
     PagesSheet? _pages;
     DocumentSession? _session;
     bool _barsShown = true;
@@ -49,6 +49,11 @@ public sealed class ReaderActivity : BaseActivity
         _closeFind = new BackHandler(() => _find.Close());
         OnBackPressedDispatcher.AddCallback(this, _closeFind);
         _find.Toggled += open => { _closeFind.Enabled = open; ShowPill(); };
+        _clearSelection = new BackHandler(() => _view.ClearSelection());
+        OnBackPressedDispatcher.AddCallback(this, _clearSelection);
+        _view.SelectionChanged += () => _clearSelection.Enabled = _view.HasSelection;
+        _view.CopyRequested += Copy;
+        _view.NoTextPressed += () => Say(Resource.String.no_text);
 
         BuildMenu();
         _toolbar.NavigationClick += (_, _) => Finish();
@@ -253,8 +258,34 @@ public sealed class ReaderActivity : BaseActivity
         }
         catch (Exception ex) when (ex is ActivityNotFoundException or Java.Lang.IllegalArgumentException or IOException)
         {
-            Snackbar.Make(_view, Resource.String.cannot_share, Snackbar.LengthLong).Show();
+            Say(Resource.String.cannot_share);
         }
+    }
+
+    void Say(int text)
+    {
+        var bar = Snackbar.Make(_view, text, Snackbar.LengthLong);
+        if (_pill.Visibility == ViewStates.Visible) bar.SetAnchorView(_pill);
+        bar.Show();
+    }
+
+    /// <summary>Puts the selected text on the clipboard.</summary>
+    async void Copy()
+    {
+        if (_session?.Doc is not { } doc || !_view.HasSelection) return;
+        var (start, end) = _view.SelectedRange;
+        const int Limit = 200_000; // characters: Android's clipboard takes less than a megabyte
+        try
+        {
+            var text = await Task.Run(() => doc.TextBetween(start, end, Limit));
+            if (IsDestroyed) return;
+            if (text == null) { Say(Resource.String.too_much_text); return; }
+            if (text.Length == 0) { Say(Resource.String.no_text); return; }
+            ((ClipboardManager)GetSystemService(ClipboardService)!).PrimaryClip = ClipData.NewPlainText(_session?.Name, text);
+            _view.ClearSelection();
+            if (!OperatingSystem.IsAndroidVersionAtLeast(33)) Say(Resource.String.copied); // newer ones show what was copied
+        }
+        catch (ObjectDisposedException) { } // closed meanwhile
     }
 
     void Print()
@@ -271,6 +302,8 @@ public sealed class ReaderActivity : BaseActivity
             case Keycode.F: _find.Open(); return true;
             case Keycode.G: AskPage(); return true;
             case Keycode.P: Print(); return true;
+            case Keycode.C when _view.HasSelection: Copy(); return true;
+            case Keycode.A: _view.SelectAll(); return true;
             case Keycode.Num0: _view.FitPage(); return true;
             case Keycode.Num1: _view.ActualSize(); return true;
             case Keycode.Num2: _view.FitWidth(); return true;

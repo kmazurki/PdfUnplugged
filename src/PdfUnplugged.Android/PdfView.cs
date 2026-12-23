@@ -24,7 +24,7 @@ namespace PdfUnplugged.Mobile;
 /// Everything here runs on the UI thread except the drawing of page images, one at a time, in the background.
 /// </summary>
 [Register("pdfunplugged.mobile.PdfView")]
-public sealed class PdfView : View
+public sealed partial class PdfView : View
 {
     const long MaxFullPagePixels = 4_000_000;  // above this (and the screen's own size) only the visible part is rendered
     const long CacheBytes = 128L << 20;        // rendered page images kept in memory
@@ -94,6 +94,7 @@ public sealed class PdfView : View
             _hits = [];
             _active = -1;
             _shownPage = -1;
+            ResetSelection();
             _layout.SetPages(value == null ? [] : Enumerable.Range(0, value.PageCount).Select(value.PageSize).ToArray());
             Moved();
         }
@@ -147,6 +148,7 @@ public sealed class PdfView : View
     void Moved()
     {
         PostInvalidateOnAnimation();
+        _actions?.InvalidateContentRect();
         if (_layout.CurrentPage == _shownPage && _shownPage >= 0) return;
         _shownPage = _layout.CurrentPage;
         Describe();
@@ -163,6 +165,7 @@ public sealed class PdfView : View
         _frame++;
         var (first, last) = _layout.VisiblePages();
         for (int i = first; i <= last; i++) DrawPage(canvas, i);
+        DrawHandles(canvas);
         DrawHandle(canvas);
         // Everything on screen is sharp: get the next page ready before the reader reaches it.
         if (_wanted.Count == 0 && !_pinching && last >= 0)
@@ -217,6 +220,7 @@ public sealed class PdfView : View
             canvas.DrawBitmap(c.Bitmap, _src, _dst, Same(c.Scale, scale) ? null : _smooth);
         }
         DrawHits(canvas, page, r);
+        DrawSelection(canvas, page, r);
         canvas.Restore();
 
         // While fingers are changing the zoom every frame has another scale: stretch what there is, render at the end.
@@ -330,7 +334,7 @@ public sealed class PdfView : View
     public override bool OnTouchEvent(MotionEvent? e)
     {
         if (e == null || _doc == null) return false;
-        if (TouchHandle(e)) return true;
+        if (TouchHandle(e) || TouchSelection(e)) return true;
         if (e.ActionMasked == MotionEventActions.Down) _pinchedSinceDown = false;
         _pinch.OnTouchEvent(e);
         _gestures.OnTouchEvent(e);
@@ -387,7 +391,13 @@ public sealed class PdfView : View
             return true;
         }
 
-        public override bool OnSingleTapConfirmed(MotionEvent e) { v.Tapped?.Invoke(); return true; }
+        public override void OnLongPress(MotionEvent e) => v.OnLongPress(e.GetX(), e.GetY());
+
+        public override bool OnSingleTapConfirmed(MotionEvent e)
+        {
+            if (v.HasSelection) v.ClearSelection(); else v.Tapped?.Invoke();
+            return true;
+        }
 
         // On the finger's way up: holding the second tap and dragging is a one-finger zoom.
         public override bool OnDoubleTapEvent(MotionEvent e)
