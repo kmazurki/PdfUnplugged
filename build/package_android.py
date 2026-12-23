@@ -73,7 +73,7 @@ def check(apk):
         sys.exit("this is a debug build")
     with zipfile.ZipFile(apk) as z:
         names = z.namelist()
-        for needed in (f"lib/{ABI}/libpdfium.so", "assets/LICENSE.txt", "assets/licences/PDFium - pdfium.txt", "assets/licences/Microsoft .NET.txt"):
+        for needed in (f"lib/{ABI}/libpdfium.so", "assets/LICENSE.txt", "assets/licences/PDFium - pdfium.txt", "assets/licences/PDFiumCore.txt", "assets/licences/Microsoft .NET.txt"):
             if needed not in names:
                 sys.exit(f"{needed} is missing from the package")
         libs = [n for n in names if n.startswith("lib/")]
@@ -95,6 +95,8 @@ def main():
     out = os.path.join(OUT, "android-package")
     clean(out)
     os.environ.setdefault("PDFUNPLUGGED_BUILD_OUT", OUT)  # obj and bin stay outside the repo too
+    for left in ("obj", "bin"):  # an incremental build leaves out files that Java libraries bring along
+        clean(os.path.join(OUT, "android", left, "Release"))
     run("dotnet", "publish", PROJECT, "-c", "Release", "-o", out, *keys)
     apk = os.path.join(out, APP_ID + "-Signed.apk")
     check(apk)

@@ -27,7 +27,7 @@ public sealed class AboutActivity : BaseActivity
         var list = Get<LinearLayout>(Resource.Id.components);
         foreach (var (name, role, licence) in new[]
                  {
-                     ("PDFium", "PDF rendering", "BSD-3-Clause"), ("PDFiumCore", ".NET binding for PDFium", "Apache-2.0"),
+                     ("PDFium", "PDF rendering", "BSD-3-Clause, Apache-2.0"), ("PDFiumCore", ".NET binding for PDFium", "Apache-2.0"),
                      ("Material Components, AndroidX", "User interface", "Apache-2.0"), (".NET", "Runtime", "MIT"),
                  })
         {

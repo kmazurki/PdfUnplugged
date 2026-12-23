@@ -41,7 +41,7 @@
     <PdfiumLicence Include="..\..\build\licenses\pdfium-$(PdfiumVersion)\*" />
     <AndroidAsset Include="..\..\LICENSE" Link="Assets\LICENSE.txt" />
     <AndroidAsset Include="@(PdfiumLicence)" Link="Assets\licences\PDFium - %(Filename)%(Extension)" />
-    <AndroidAsset Include="Licences\*.txt" Link="Assets\licences\%(Filename)%(Extension)" />
+    <AndroidAsset Include="..\..\build\licenses\PDFiumCore.txt" Link="Assets\licences\PDFiumCore.txt" />
     <AndroidAsset Include="$(PkgXamarin_Google_Android_Material)\LICENSE.md" Link="Assets\licences\AndroidX and Material bindings for .NET.txt" />
     <AndroidAsset Include="$(PkgXamarin_Google_Android_Material)\THIRD-PARTY-NOTICES.txt" Link="Assets\licences\AndroidX, Material Components, Kotlin.txt" />
     <AndroidAsset Include="$(NetCoreTargetingPackRoot)\Microsoft.NETCore.App.Runtime.Mono.android-arm64\$(BundledNETCoreAppPackageVersion)\LICENSE.TXT" Link="Assets\licences\Microsoft .NET.txt" />
