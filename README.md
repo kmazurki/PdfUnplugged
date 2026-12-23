@@ -2,13 +2,15 @@
 
 **No AI. No cloud. No bloat. Just pages.**
 
-A small, fast PDF reader for Windows, macOS (12 and later, Intel and Apple Silicon) and Linux.
-It opens PDFs (including password-protected ones), zooms, searches and prints — with a full print dialog:
+A small, fast PDF reader for Windows, macOS (12 and later, Intel and Apple Silicon), Linux and Android.
+It opens PDFs (including password-protected ones), zooms, searches, copies text and prints — with a full print dialog:
 page ranges, fit/shrink/custom scale, posters, several pages per sheet, booklets, two-sided printing,
 paper type and a live preview. It does not summarise, chat, suggest, sync or phone home.
 
-There is also an Android version (Android 8 and later, 64-bit), with the same engine, search and print layouts, and a
-Share button. It is not among the downloads yet: see [Build](#build).
+The Android app has the same engine, search and print layouts, and a Share button.
+
+To copy text, drag over it with the mouse (double-click takes a word, triple-click a line) and press Ctrl+C, or ⌘C on a
+Mac. On Android, hold a finger on a word.
 
 Written entirely by an AI (Claude, by Anthropic). It's ironic.
 
@@ -21,11 +23,12 @@ Get the latest version from the [Releases page](https://github.com/kmazurki/PdfU
 | Windows 10/11 (64-bit) | `…-win-x64-setup.exe` (installer) or `…-win-x64.zip` (portable) |
 | macOS 12 or later | `…-osx-arm64.zip` (Apple Silicon) or `…-osx-x64.zip` (Intel) |
 | Linux (64-bit) | `…-linux-x64.tar.gz` |
+| Android 8 or later (64-bit) | `…-android-arm64.apk` |
 
-Each download contains a short README with install steps
+Each desktop download contains a short README with install steps
 ([Windows](build/windows/README.txt), [macOS](build/macos/README.txt), [Linux](build/linux/README.txt)).
 
-The downloads are not code-signed, so Windows and macOS warn the first time you run them:
+The desktop downloads are not code-signed, so Windows and macOS warn the first time you run them:
 
 - **Windows:** SmartScreen shows "Windows protected your PC": click **More info** > **Run anyway**.
 - **macOS:** the app is not notarised by Apple. The first time you open it, macOS says it cannot verify
@@ -37,6 +40,14 @@ The downloads are not code-signed, so Windows and macOS warn the first time you 
   xattr -dr com.apple.quarantine "/Applications/PDF Unplugged.app"
   codesign --force --deep --sign - "/Applications/PDF Unplugged.app"
   ```
+
+**Android:** the app is not in the Play Store. Download the package on the phone and open it; Android asks once whether
+your browser or file manager may install apps. Newer versions install over older ones. Every release is signed with the
+same key, whose certificate has this SHA-256 fingerprint:
+
+```
+8E:79:5C:70:1F:EE:9F:A8:EC:A6:FE:B0:2A:0E:51:44:B6:92:7C:00:47:F6:2F:A1:AC:56:D4:C0:72:A6:C3:48
+```
 
 ## Privacy
 
@@ -65,7 +76,8 @@ Without a signing key of your own the package gets your computer's debug key, wh
 `adb install dist/<the package>`. The project is `src/PdfUnplugged.Android`; it is not part of the solution file, so
 that everything else builds without the Android tools.
 
-Releases are built and published by GitHub Actions from a version tag.
+Releases are built and published by GitHub Actions from a version tag. The Android package is built and signed on the
+author's computer and added to the release, because its key is not on GitHub.
 
 ## Licence
 

@@ -303,7 +303,7 @@ public sealed class ReaderActivity : BaseActivity
             case Keycode.G: AskPage(); return true;
             case Keycode.P: Print(); return true;
             case Keycode.C when _view.HasSelection: Copy(); return true;
-            case Keycode.A: _view.SelectAll(); return true;
+            case Keycode.A when CurrentFocus is not EditText: _view.SelectAll(); return true; // an empty search box passes it on
             case Keycode.Num0: _view.FitPage(); return true;
             case Keycode.Num1: _view.ActualSize(); return true;
             case Keycode.Num2: _view.FitWidth(); return true;
