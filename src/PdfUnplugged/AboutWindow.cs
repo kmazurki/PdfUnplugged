@@ -68,7 +68,7 @@ static class AboutWindow
                 Para("Ironic, isn't it?"),
                 new Border { Height = 1, Background = Rule, Margin = new Thickness(0, 6, 0, 2) },
                 new TextBlock { Text = "BUILT WITH", FontSize = 11, FontWeight = FontWeight.SemiBold, Foreground = Muted, LetterSpacing = 0.8 },
-                Components(("PDFium", "PDF rendering", "BSD-3-Clause"),
+                Components(("PDFium", "PDF rendering", "BSD-3-Clause, Apache-2.0"),
                            ("Avalonia", "User interface", "MIT"),
                            (".NET", "Runtime", "MIT")),
             },

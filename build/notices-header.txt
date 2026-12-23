@@ -35,13 +35,22 @@ PDFium (PDF rendering) — https://pdfium.googlesource.com/pdfium/
   IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT
   OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
-PDFiumCore (.NET binding for PDFium) — https://github.com/Dtronix/PDFiumCore — MIT License.
+PDFiumCore (.NET binding for PDFium) — https://github.com/Dtronix/PDFiumCore — Apache License 2.0, reproduced below.
 Avalonia (user interface) — https://github.com/AvaloniaUI/Avalonia — MIT License.
+  Copyright (c) AvaloniaUI OÜ. All Rights Reserved.
+MicroCom (used by Avalonia) — https://github.com/kekekeks/MicroCom — MIT License.
+  Copyright (c) 2021 Nikita Tsukanov
+Tmds.DBus.Protocol (used by Avalonia on Linux) — https://github.com/tmds/Tmds.DBus — MIT License.
+  Copyright 2006 Alp Toker <alp@atoker.com>
+  Copyright 2010 Other Contributors
+  Copyright 2016 Tom Deseyn <tom.deseyn@gmail.com>
+ANGLE (graphics, used by Avalonia on Windows) — https://chromium.googlesource.com/angle/angle — BSD 3-Clause License,
+  reproduced below in the Windows packages, which contain it.
 SkiaSharp and HarfBuzzSharp (graphics, text shaping) — https://github.com/mono/SkiaSharp — MIT License,
   reproduced below together with the notices of the native Skia and HarfBuzz code they contain.
 .NET runtime — https://github.com/dotnet/runtime — MIT License, reproduced below with its notices.
 
-The MIT License (applies to the MIT-licensed components above; copyright lines are in each project):
+The MIT License (applies to the MIT-licensed components above):
 
   Permission is hereby granted, free of charge, to any person obtaining a copy of this software and
   associated documentation files (the "Software"), to deal in the Software without restriction,

@@ -81,7 +81,10 @@ def write_notices(out, rid):
     """THIRD-PARTY-NOTICES.txt: our header plus the licence files shipped inside the packages."""
     parts = [open(os.path.join(ROOT, "build", "notices-header.txt"), encoding="utf-8").read()]
     runtime = nuget_dir(f"microsoft.netcore.app.runtime.{rid}")
-    for title, path in (("SkiaSharp", os.path.join(nuget_dir("skiasharp"), "LICENSE.txt")),
+    angle = [("ANGLE", os.path.join(nuget_dir("avalonia.angle.windows.natives"), "LICENSE"))] if rid.startswith("win") else []
+    for title, path in (("PDFiumCore", os.path.join(ROOT, "build", "licenses", "PDFiumCore.txt")),
+                        *angle,
+                        ("SkiaSharp", os.path.join(nuget_dir("skiasharp"), "LICENSE.txt")),
                         ("HarfBuzzSharp", os.path.join(nuget_dir("harfbuzzsharp"), "LICENSE.txt")),
                         (".NET runtime", os.path.join(runtime, "LICENSE.TXT")),
                         (".NET runtime third-party notices", os.path.join(runtime, "THIRD-PARTY-NOTICES.TXT"))):
