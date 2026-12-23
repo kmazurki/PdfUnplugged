@@ -4,6 +4,7 @@
 using Android.Content;
 using Android.Runtime;
 using Android.Views;
+using Android.Views.InputMethods;
 using AndroidX.Activity;
 using AndroidX.AppCompat.App;
 using AndroidX.Core.Graphics;
@@ -123,6 +124,11 @@ static class Dialogs
         d.Window?.SetSoftInputMode(SoftInput.StateVisible | SoftInput.AdjustResize);
         d.Show();
         box.RequestFocus();
+        // The window flag alone does not always bring up the keyboard when the dialog follows a screen that has just opened.
+        box.ViewTreeObserver!.WindowFocusChange += (_, e) =>
+        {
+            if (e.HasFocus) box.Post(() => ((InputMethodManager)a.GetSystemService(Context.InputMethodService)!).ShowSoftInput(box, ShowFlags.Implicit));
+        };
         return done.Task;
     }
 

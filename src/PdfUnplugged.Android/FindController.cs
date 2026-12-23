@@ -22,6 +22,7 @@ sealed class FindController
     CancellationTokenSource? _search;
     IReadOnlyList<SearchHit> _hits = [];
     int _index = -1;
+    int _from; // the page being read when the bar opened: the keyboard then covers part of the view
 
     public bool IsOpen => _bar.Visibility == ViewStates.Visible;
     public event Action<bool>? Toggled;
@@ -52,6 +53,7 @@ sealed class FindController
 
     public void Open()
     {
+        if (!IsOpen) _from = _view.CurrentPage;
         _bar.Visibility = ViewStates.Visible;
         _replaces.Visibility = ViewStates.Gone;
         Toggled?.Invoke(true);
@@ -107,7 +109,7 @@ sealed class FindController
             if (hits.Count == 0) { ShowHits([], -1, _activity.GetString(Resource.String.no_matches)); return; }
             _hits = hits;
             int start = 0;
-            while (start < hits.Count && hits[start].Page < _view.CurrentPage) start++;
+            while (start < hits.Count && hits[start].Page < _from) start++;
             Show(start % hits.Count); // the first match from the page being read, else from the start
         }
         catch (System.OperationCanceledException) { }

@@ -22,7 +22,7 @@
   <string name="print">Print</string>
   <string name="fit_width">Fit width</string>
   <string name="fit_page">Fit page</string>
-  <string name="actual_size">Actual size (100%%)</string>
+  <string name="actual_size" formatted="false">Actual size (100%)</string>
   <string name="go_to_page">Go to page</string>
   <string name="pages_and_contents">Pages and contents</string>
   <string name="pages">Pages</string>
@@ -75,8 +75,8 @@
   <string name="layout">Layout</string>
   <string name="arrangement">Arrangement</string>
   <string name="scaling">Scaling</string>
-  <string name="scale_percent">Scale (%%)</string>
-  <string name="enlarge_to">Enlarge to (%%)</string>
+  <string name="scale_percent" formatted="false">Scale (%)</string>
+  <string name="enlarge_to" formatted="false">Enlarge to (%)</string>
   <string name="overlap">Overlap (%1$s)</string>
   <string name="trim_marks">Trim marks</string>
   <string name="sheet_numbers">Sheet numbers</string>

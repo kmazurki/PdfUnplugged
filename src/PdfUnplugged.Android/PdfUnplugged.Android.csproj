@@ -20,17 +20,34 @@
     <AndroidPackageFormat>apk</AndroidPackageFormat>
     <RuntimeIdentifiers Condition="'$(RuntimeIdentifier)' == '' and '$(Configuration)' == 'Release'">android-arm64</RuntimeIdentifiers>
     <RuntimeIdentifiers Condition="'$(RuntimeIdentifier)' == '' and '$(Configuration)' != 'Release'">android-arm64;android-x64</RuntimeIdentifiers>
+    <PdfiumVersion>157.0.8100</PdfiumVersion>
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
   </PropertyGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\PdfUnplugged.Core\PdfUnplugged.Core.csproj" />
     <!-- The same PDFium build the desktop app uses. -->
-    <PackageReference Include="bblanchon.PDFium.Android" Version="157.0.8100" ExcludeAssets="build;buildTransitive" />
+    <PackageReference Include="bblanchon.PDFium.Android" Version="$(PdfiumVersion)" ExcludeAssets="build;buildTransitive" />
     <!-- PDFiumCore brings the desktop binaries along; the Linux ones would be mistaken for Android's. -->
-    <PackageReference Include="bblanchon.PDFium.Linux" Version="157.0.8100" ExcludeAssets="all" />
-    <PackageReference Include="bblanchon.PDFium.macOS" Version="157.0.8100" ExcludeAssets="all" />
-    <PackageReference Include="bblanchon.PDFium.Win32" Version="157.0.8100" ExcludeAssets="all" />
-    <PackageReference Include="Xamarin.Google.Android.Material" Version="1.14.0.6" />
+    <PackageReference Include="bblanchon.PDFium.Linux" Version="$(PdfiumVersion)" ExcludeAssets="all" />
+    <PackageReference Include="bblanchon.PDFium.macOS" Version="$(PdfiumVersion)" ExcludeAssets="all" />
+    <PackageReference Include="bblanchon.PDFium.Win32" Version="$(PdfiumVersion)" ExcludeAssets="all" />
+    <PackageReference Include="Xamarin.Google.Android.Material" Version="1.14.0.6" GeneratePathProperty="true" />
   </ItemGroup>
+
+  <!-- The licence texts behind About > Third-party licences. The name of each file is what the list shows
+       (it cannot start with a dot: Android would leave the file out). -->
+  <ItemGroup>
+    <PdfiumLicence Include="..\..\build\licenses\pdfium-$(PdfiumVersion)\*" />
+    <AndroidAsset Include="..\..\LICENSE" Link="Assets\LICENSE.txt" />
+    <AndroidAsset Include="@(PdfiumLicence)" Link="Assets\licences\PDFium - %(Filename)%(Extension)" />
+    <AndroidAsset Include="Licences\*.txt" Link="Assets\licences\%(Filename)%(Extension)" />
+    <AndroidAsset Include="$(PkgXamarin_Google_Android_Material)\LICENSE.md" Link="Assets\licences\AndroidX and Material bindings for .NET.txt" />
+    <AndroidAsset Include="$(PkgXamarin_Google_Android_Material)\THIRD-PARTY-NOTICES.txt" Link="Assets\licences\AndroidX, Material Components, Kotlin.txt" />
+    <AndroidAsset Include="$(NetCoreTargetingPackRoot)\Microsoft.NETCore.App.Runtime.Mono.android-arm64\$(BundledNETCoreAppPackageVersion)\LICENSE.TXT" Link="Assets\licences\Microsoft .NET.txt" />
+    <AndroidAsset Include="$(NetCoreTargetingPackRoot)\Microsoft.NETCore.App.Runtime.Mono.android-arm64\$(BundledNETCoreAppPackageVersion)\THIRD-PARTY-NOTICES.TXT" Link="Assets\licences\Microsoft .NET - third-party notices.txt" />
+  </ItemGroup>
+  <Target Name="CheckPdfiumLicences" BeforeTargets="Build" Condition="'@(PdfiumLicence)' == ''">
+    <Error Text="Missing the licence texts of PDFium $(PdfiumVersion): copy LICENSE and licenses/ from its package archive into build/licenses/pdfium-$(PdfiumVersion)." />
+  </Target>
 </Project>

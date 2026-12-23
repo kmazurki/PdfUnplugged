@@ -27,7 +27,7 @@ public sealed class AboutActivity : BaseActivity
         var list = Get<LinearLayout>(Resource.Id.components);
         foreach (var (name, role, licence) in new[]
                  {
-                     ("PDFium", "PDF rendering", "BSD-3-Clause"), ("PDFiumCore", ".NET binding for PDFium", "MIT"),
+                     ("PDFium", "PDF rendering", "BSD-3-Clause"), ("PDFiumCore", ".NET binding for PDFium", "Apache-2.0"),
                      ("Material Components, AndroidX", "User interface", "Apache-2.0"), (".NET", "Runtime", "MIT"),
                  })
         {
@@ -73,7 +73,7 @@ public sealed class LicencesActivity : BaseActivity
             StartActivity(new Intent(this, typeof(LicencesActivity)).PutExtra("file", "licences/" + files[i]))));
     }
 
-    static string NameOf(string file) => System.IO.Path.GetFileNameWithoutExtension(file).Replace('_', ' ');
+    static string NameOf(string file) => System.IO.Path.GetFileNameWithoutExtension(file).Replace("libjpeg_turbo", file.EndsWith(".ijg") ? "libjpeg-turbo (IJG)" : "libjpeg-turbo").Replace('_', ' ');
 
     /// <summary>Licence texts are wrapped at 80 columns; join the lines of a paragraph so that the screen wraps them.
     /// Indented lines (lists, tables) stay as they are.</summary>
