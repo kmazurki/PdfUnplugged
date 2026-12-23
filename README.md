@@ -7,6 +7,9 @@ It opens PDFs (including password-protected ones), zooms, searches and prints â€
 page ranges, fit/shrink/custom scale, posters, several pages per sheet, booklets, two-sided printing,
 paper type and a live preview. It does not summarise, chat, suggest, sync or phone home.
 
+There is also an Android version (Android 8 and later, 64-bit), with the same engine, search and print layouts, and a
+Share button. It is not among the downloads yet: see [Build](#build).
+
 Written entirely by an AI (Claude, by Anthropic). It's ironic.
 
 ## Download and install
@@ -38,6 +41,7 @@ The downloads are not code-signed, so Windows and macOS warn the first time you 
 ## Privacy
 
 PDF Unplugged never connects to the internet. No telemetry, no update check, no accounts.
+The Android app does not even ask for permission to: it asks for no permissions at all.
 
 ## Build
 
@@ -48,10 +52,24 @@ dotnet test tests/PdfUnplugged.Tests
 python build/package.py        # all packages into dist/ (the Windows installer needs Inno Setup 6)
 ```
 
-Releases are built and published by GitHub Actions from a version tag; see [RELEASING.md](RELEASING.md).
+### Android
+
+Requires the .NET 10 SDK with the Android workload, a JDK (17 or 21) and the Android SDK (platform and build-tools 36).
+
+```
+dotnet workload install android
+python build/package_android.py       # dist/PdfUnplugged-<version>-android-arm64.apk
+```
+
+Without a signing key of your own the package gets your computer's debug key, which is fine for your own phone:
+`adb install dist/<the package>`. The project is `src/PdfUnplugged.Android`; it is not part of the solution file, so
+that everything else builds without the Android tools.
+
+Releases are built and published by GitHub Actions from a version tag.
 
 ## Licence
 
 PDF Unplugged is released under the [MIT License](LICENSE).
-It uses open-source components (PDFium, Avalonia, SkiaSharp, HarfBuzzSharp, .NET) under their own licences;
-packages include their notices in `THIRD-PARTY-NOTICES.txt`.
+It uses open-source components (PDFium, Avalonia, SkiaSharp, HarfBuzzSharp, .NET; on Android also AndroidX and
+Material Components) under their own licences; packages include their notices in `THIRD-PARTY-NOTICES.txt`, and the
+Android app under **About** > **Open-source notices**.

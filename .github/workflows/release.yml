@@ -4,7 +4,7 @@
 # Builds and tests every package from the tagged source on GitHub's own machines and publishes the release.
 # Windows and Linux packages are built on Windows; macOS packages on a Mac, where the app bundle gets a local
 # (ad-hoc) signature - without one macOS calls a downloaded app "damaged".
-#   Release:  python build/bump.py minor && git push origin main v1.2.0   (see RELEASING.md)
+#   Release:  python build/bump.py minor && git push origin main v1.2.0
 #   Test run: Actions > Release > Run workflow (builds and keeps the packages as workflow artifacts only)
 
 name: Release

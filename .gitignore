@@ -8,3 +8,15 @@ build/out/
 build/cache/
 dist/
 __pycache__/
+
+# Android: packages, and signing keys and passwords, which must never be published
+*.apk
+*.aab
+*.idsig
+*.keystore
+*.jks
+*.p12
+*.pfx
+keystore.properties
+signing.properties
+local.properties
