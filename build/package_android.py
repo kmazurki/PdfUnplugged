@@ -88,6 +88,16 @@ def check(apk):
                     sys.exit(f"{lib} is aligned to {align} bytes, not 16 KB")
 
 
+def check_paths():
+    """Compilers write the folders of the build into the code: nobody needs to know how they are named here."""
+    home = os.path.expanduser("~").lower().encode()
+    code = glob.glob(os.path.join(OUT, "android", "obj", "Release", "**", "linked", "**", "*.dll"), recursive=True)
+    if not code:
+        sys.exit("found no code to check for private paths")
+    if found := sorted({os.path.basename(p) for p in code if home in open(p, "rb").read().lower()}):
+        sys.exit(f"these files name folders of this computer: {', '.join(found)}")
+
+
 def main():
     if len(sys.argv) > 1:
         sys.exit(__doc__)
@@ -97,9 +107,11 @@ def main():
     os.environ.setdefault("PDFUNPLUGGED_BUILD_OUT", OUT)  # obj and bin stay outside the repo too
     for left in ("obj", "bin"):  # an incremental build leaves out files that Java libraries bring along
         clean(os.path.join(OUT, "android", left, "Release"))
+    os.environ["PathMap"] = f"{ROOT}=/src,{OUT}=/out"  # MSBuild takes it from here; see check_paths
     run("dotnet", "publish", PROJECT, "-c", "Release", "-o", out, *keys)
     apk = os.path.join(out, APP_ID + "-Signed.apk")
     check(apk)
+    check_paths()
     os.makedirs(DIST, exist_ok=True)
     target = os.path.join(DIST, f"{EXE}-{VERSION}-android-arm64{'' if keys else '-debug-signed'}.apk")
     shutil.copyfile(apk, target)
