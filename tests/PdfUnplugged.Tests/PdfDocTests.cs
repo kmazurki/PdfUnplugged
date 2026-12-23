@@ -178,4 +178,55 @@ public class PdfDocTests
         Assert.True(dark > 50, "no text rendered");
         Assert.True(inside > dark * 0.9, $"only {inside} of {dark} text pixels inside highlight {r}");
     }
+
+    [Theory]
+    [InlineData(0, 0)]
+    [InlineData(90, 0)]
+    [InlineData(180, 100)]
+    [InlineData(270, 0)]
+    public void Chars_SitWhereTheLettersAreDrawn(int rotate, int origin)
+    {
+        using var d = PdfDoc.Open(TestPdf.CreateFull(1, rotate, origin));
+        var chars = d.Chars(0);
+        Assert.Equal("Hello page 1", chars.Text(0, chars.Count));
+        var found = d.Find("Hello page 1", matchCase: true)[0].Rects.Aggregate(RectangleF.Union);
+        var all = Assert.Single(chars.Rects(0, chars.Count));
+        Assert.True(RectangleF.Inflate(all, 1, 1).Contains(found), $"{all} does not cover {found}");
+        Assert.True(all.Width * all.Height < 3 * found.Width * found.Height, $"{all} is much larger than {found}");
+        if (rotate == 0) Assert.Equal((0, 5), chars.WordAt(chars.CharAt(found.X + 5, found.Y + found.Height / 2, 2)));
+    }
+
+    [Fact]
+    public void Chars_LineEndHyphen_ReadsAsPrinted()
+    {
+        using var d = PdfDoc.Open(TestPdf.CreateLines("an exam-", "ple two"));
+        var chars = d.Chars(0);
+        Assert.Equal("an exam-" + Environment.NewLine + "ple two", chars.Text(0, chars.Count));
+        Assert.Equal("exam-" + Environment.NewLine + "ple", chars.WordAt(5) is var (a, b) ? chars.Text(a, b) : "");
+    }
+
+    [Fact]
+    public void Chars_ScanWithoutText_IsEmpty()
+    {
+        using var d = PdfDoc.Open(TestPdf.CreateNoText());
+        Assert.Equal(0, d.Chars(0).Count);
+    }
+
+    [Fact]
+    public void TextBetween_JoinsPages()
+    {
+        using var d = PdfDoc.Open(TestPdf.Create(3));
+        string nl = Environment.NewLine;
+        Assert.Equal($"page 1{nl}Hello page 2{nl}Hello", d.TextBetween(new(0, 6), new(2, 5)));
+        Assert.Equal("Hello page 3", d.TextBetween(new(2, 0), new(2, int.MaxValue)));
+        Assert.Equal("", d.TextBetween(new(1, 4), new(1, 4)));
+    }
+
+    [Fact]
+    public void TextBetween_GivesUpOnMoreThanAskedFor()
+    {
+        using var d = PdfDoc.Open(TestPdf.Create(3));
+        Assert.Null(d.TextBetween(new(0, 0), new(2, int.MaxValue), maxLength: 20));
+        Assert.NotNull(d.TextBetween(new(0, 0), new(0, int.MaxValue), maxLength: 20));
+    }
 }

@@ -245,6 +245,75 @@ public sealed class PdfDoc : IDisposable
         }
     }
 
+    /// <summary>The characters of a page and where they are, for selecting text. Not cached: see <see cref="PageCharsCache"/>.</summary>
+    public PageChars Chars(int index)
+    {
+        lock (Gate)
+        {
+            var page = fpdfview.FPDF_LoadPage(Handle, index);
+            var tp = fpdf_text.FPDFTextLoadPage(page);
+            try
+            {
+                // Where three points of PDF user space land on the displayed page gives the way there for all others.
+                const int K = 64;
+                const double Far = 1000;
+                int w = (int)Math.Round(_sizes[index].Width * K), h = (int)Math.Round(_sizes[index].Height * K);
+                (double X, double Y) ToView(double x, double y)
+                {
+                    int dx = 0, dy = 0;
+                    fpdfview.FPDF_PageToDevice(page, 0, 0, w, h, 0, x, y, ref dx, ref dy);
+                    return (dx / (double)K, dy / (double)K);
+                }
+                var o = ToView(0, 0);
+                var px = ToView(Far, 0);
+                var py = ToView(0, Far);
+                PointF Map(double x, double y) => new(
+                    (float)(o.X + (px.X - o.X) * x / Far + (py.X - o.X) * y / Far),
+                    (float)(o.Y + (px.Y - o.Y) * x / Far + (py.Y - o.Y) * y / Far));
+
+                int n = Math.Max(0, fpdf_text.FPDFTextCountChars(tp));
+                var chars = new List<PageChar>(n);
+                using var r = new FS_RECTF_();
+                for (int i = 0; i < n; i++)
+                {
+                    int code = (int)fpdf_text.FPDFTextGetUnicode(tp, i);
+                    if (code == 0xFFFE || fpdf_text.FPDFTextIsHyphen(tp, i) == 1) code = PageChars.LineEndHyphen;
+                    var box = RectangleF.Empty;
+                    if (code is not ('\r' or '\n') && fpdf_text.FPDFTextGetLooseCharBox(tp, i, r) != 0)
+                    {
+                        PointF a = Map(r.Left, r.Top), b = Map(r.Right, r.Bottom);
+                        box = RectangleF.FromLTRB(Math.Min(a.X, b.X), Math.Min(a.Y, b.Y), Math.Max(a.X, b.X), Math.Max(a.Y, b.Y));
+                    }
+                    // Windows builds report a character beyond 16 bits as its two halves.
+                    if (code is >= 0xDC00 and <= 0xDFFF && chars.Count > 0 && chars[^1].Code is >= 0xD800 and <= 0xDBFF)
+                        chars[^1] = chars[^1] with { Code = char.ConvertToUtf32((char)chars[^1].Code, (char)code) };
+                    else chars.Add(new PageChar(code, box));
+                }
+                return new PageChars(chars);
+            }
+            finally
+            {
+                fpdf_text.FPDFTextClosePage(tp);
+                fpdfview.FPDF_ClosePage(page);
+            }
+        }
+    }
+
+    /// <summary>The text between two places, or null when it is longer than <paramref name="maxLength"/>.</summary>
+    public string? TextBetween(TextPlace start, TextPlace end, int maxLength = int.MaxValue, CancellationToken ct = default)
+    {
+        var text = new System.Text.StringBuilder();
+        for (int p = start.Page; p <= Math.Min(end.Page, PageCount - 1); p++)
+        {
+            ct.ThrowIfCancellationRequested();
+            var chars = Chars(p);
+            if (p > start.Page) text.Append(Environment.NewLine);
+            text.Append(chars.Text(p == start.Page ? start.Index : 0, p == end.Page ? end.Index : chars.Count));
+            if (text.Length > maxLength) return null;
+        }
+        return text.ToString();
+    }
+
     /// <summary>Finds every occurrence of <paramref name="query"/> in the document.</summary>
     public IReadOnlyList<SearchHit> Find(string query, bool matchCase, CancellationToken ct = default)
     {
