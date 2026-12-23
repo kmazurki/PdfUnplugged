@@ -20,7 +20,7 @@ namespace PdfUnplugged;
 public enum ZoomMode { Custom, FitWidth, FitPage }
 
 /// <summary>Continuous vertical page view with its own scroll bars. Pages render on a background thread.</summary>
-public sealed class PdfViewer : Grid
+public sealed partial class PdfViewer : Grid
 {
     public const double MinZoom = 0.1, MaxZoom = 8;
     const double Gap = 12;                       // DIPs between pages and around the edges
@@ -60,7 +60,7 @@ public sealed class PdfViewer : Grid
     {
         ColumnDefinitions = new ColumnDefinitions("*,Auto");
         RowDefinitions = new RowDefinitions("*,Auto");
-        _surface = new Surface(this);
+        _surface = new Surface(this) { ContextMenu = BuildContextMenu() };
         Children.Add(_surface);
         SetColumn(_v, 1);
         SetRow(_h, 1);
@@ -81,6 +81,7 @@ public sealed class PdfViewer : Grid
             ClearCache();
             _hits = Array.Empty<SearchHit>();
             _activeHit = -1;
+            ResetSelection();
             _current = 0;
             _offset = default;
             Relayout();
@@ -288,6 +289,7 @@ public sealed class PdfViewer : Grid
             case Key.PageDown: ScrollBy(0, pageStep); break;
             case Key.Home: GoToPage(0); break;
             case Key.End: ScrollTo(new Vector(_offset.X, _extent.Height)); break;
+            case Key.Escape when HasSelection: ClearSelection(); break;
             default: return false;
         }
         return true;
@@ -338,6 +340,8 @@ public sealed class PdfViewer : Grid
             var visDip = r.Intersect(view).Translate(-new Vector(r.X, r.Y));
             DrawPage(ctx, i, screen, visDip, s * scale);
             DrawHits(ctx, i, screen, s);
+            DrawSelection(ctx, i, screen, s);
+            if (!_pending.ContainsKey(i)) _chars?.Get(i); // drawn: have its text ready before the pointer gets there
         }
     }
 
@@ -471,15 +475,22 @@ public sealed class PdfViewer : Grid
 
     sealed class Surface : Control
     {
+        static readonly Cursor Hand = new(StandardCursorType.Hand), IBeam = new(StandardCursorType.Ibeam);
+
         readonly PdfViewer _owner;
-        Point? _dragFrom;
+        readonly DispatcherTimer _autoScroll = new() { Interval = TimeSpan.FromMilliseconds(30) };
+        Point? _dragFrom;      // dragging the page
+        bool _dragged;
+        bool _selecting;       // dragging over text
+        Point _pointer;
 
         public Surface(PdfViewer owner)
         {
             _owner = owner;
             Focusable = true;
             ClipToBounds = true;
-            Cursor = new Cursor(StandardCursorType.Hand);
+            Cursor = Hand;
+            _autoScroll.Tick += (_, _) => AutoScroll();
         }
 
         public override void Render(DrawingContext context) => _owner.Draw(context);
@@ -501,6 +512,7 @@ public sealed class PdfViewer : Grid
                 _owner.ScrollBy(-e.Delta.Y * 60, 0);
             else
                 _owner.ScrollBy(-e.Delta.X * 60, -e.Delta.Y * 60);
+            if (_selecting) _owner.ExtendSelection(_pointer);
             e.Handled = true;
         }
 
@@ -508,27 +520,65 @@ public sealed class PdfViewer : Grid
         {
             base.OnPointerPressed(e);
             Focus();
-            if (e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
-            {
-                _dragFrom = e.GetPosition(this);
-                e.Pointer.Capture(this);
-            }
+            var kind = e.GetCurrentPoint(this).Properties.PointerUpdateKind;
+            if (kind is not (PointerUpdateKind.LeftButtonPressed or PointerUpdateKind.MiddleButtonPressed)) return;
+            _pointer = e.GetPosition(this);
+            // The left button selects text; beside text, with a finger and with the middle button the page moves.
+            _selecting = kind == PointerUpdateKind.LeftButtonPressed && e.Pointer.Type != PointerType.Touch
+                         && _owner.BeginSelection(_pointer, e.ClickCount, extend: (e.KeyModifiers & KeyModifiers.Shift) != 0);
+            _dragFrom = _selecting ? null : _pointer;
+            _dragged = false;
+            e.Pointer.Capture(this);
+        }
+
+        /// <summary>Dragging a selection past the edge of the view scrolls, faster the further out the pointer is.</summary>
+        void AutoScroll()
+        {
+            static double Step(double v, double size) => Math.Clamp((v < 0 ? v : v > size ? v - size : 0) * 0.4, -80, 80);
+            double dx = Step(_pointer.X, Bounds.Width), dy = Step(_pointer.Y, Bounds.Height);
+            if (!_selecting || (dx == 0 && dy == 0)) { _autoScroll.Stop(); return; }
+            _owner.ScrollBy(dx, dy);
+            _owner.ExtendSelection(_pointer);
         }
 
         protected override void OnPointerMoved(PointerEventArgs e)
         {
             base.OnPointerMoved(e);
-            if (_dragFrom is not { } from) return;
-            var p = e.GetPosition(this);
-            _owner.ScrollBy(from.X - p.X, from.Y - p.Y);
-            _dragFrom = p;
+            var p = _pointer = e.GetPosition(this);
+            if (_selecting)
+            {
+                _owner.ExtendSelection(p);
+                if (!new Rect(Bounds.Size).Contains(p)) _autoScroll.Start();
+            }
+            else if (_dragFrom is { } from)
+            {
+                _dragged |= p != from;
+                _owner.ScrollBy(from.X - p.X, from.Y - p.Y);
+                _dragFrom = p;
+            }
+            else Cursor = _owner.IsOverText(p) ? IBeam : Hand;
         }
 
         protected override void OnPointerReleased(PointerReleasedEventArgs e)
         {
             base.OnPointerReleased(e);
-            _dragFrom = null;
+            if (_selecting) _owner.ExtendSelection(e.GetPosition(this));
+            if (_dragFrom != null && !_dragged && e.InitialPressMouseButton == MouseButton.Left) _owner.ClearSelection(); // a click beside text
+            Release();
             e.Pointer.Capture(null);
+        }
+
+        protected override void OnPointerCaptureLost(PointerCaptureLostEventArgs e)
+        {
+            base.OnPointerCaptureLost(e);
+            Release();
+        }
+
+        void Release()
+        {
+            _dragFrom = null;
+            _selecting = false;
+            _autoScroll.Stop();
         }
 
         protected override void OnKeyDown(KeyEventArgs e)

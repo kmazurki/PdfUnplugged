@@ -192,6 +192,8 @@ sealed class MainWindow : Window
         else if (cmd && e.Key == Key.F && _doc != null) _find.OpenBar();
         else if (e.Key == Key.F3 && _doc != null) _find.Step(shift ? -1 : +1);
         else if (cmd && e.Key == Key.G && _doc != null) { _pageBox.Focus(); _pageBox.SelectAll(); }
+        else if (cmd && e.Key == Key.C && _view.HasSelection) _ = _view.CopySelection();
+        else if (cmd && e.Key == Key.A && _doc != null) _view.SelectAll();
         else if (cmd && e.Key is Key.OemPlus or Key.Add) _view.ZoomStep(+1);
         else if (cmd && e.Key is Key.OemMinus or Key.Subtract) _view.ZoomStep(-1);
         else if (cmd && e.Key is Key.D0 or Key.NumPad0) _view.FitPage();
@@ -301,6 +303,11 @@ sealed class MainWindow : Window
                 var xy = arg.Split('/');
                 _view.ScrollTo(new Vector(double.Parse(xy[0], System.Globalization.CultureInfo.InvariantCulture), double.Parse(xy[1], System.Globalization.CultureInfo.InvariantCulture)));
                 await Task.Delay(700);
+                break;
+            case "select": // select:x1/y1/x2/y2 in DIPs of the page view, like a drag with the mouse
+                var at = arg.Split('/').Select(v => double.Parse(v, CultureInfo.InvariantCulture)).ToArray();
+                for (int i = 0; i < 40 && !_view.BeginSelection(new Point(at[0], at[1]), 1, extend: false); i++) await Task.Delay(50);
+                _view.ExtendSelection(new Point(at[2], at[3]));
                 break;
             case "password": _snapshotPassword = arg; break;
             case "open": OpenFile(arg); await Task.Delay(800); break;
