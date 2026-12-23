@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="utf-8"?>
+<androidx.coordinatorlayout.widget.CoordinatorLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/root" android:layout_width="match_parent" android:layout_height="match_parent"
+    android:background="?attr/colorSurfaceDim">
+
+  <pdfunplugged.mobile.PdfView android:id="@+id/pdf" android:layout_width="match_parent" android:layout_height="match_parent"
+      android:focusable="true" android:focusableInTouchMode="true" android:defaultFocusHighlightEnabled="false" />
+
+  <LinearLayout android:id="@+id/busy" android:layout_width="wrap_content" android:layout_height="wrap_content"
+      android:layout_gravity="center" android:gravity="center" android:orientation="vertical">
+    <com.google.android.material.progressindicator.CircularProgressIndicator
+        android:layout_width="wrap_content" android:layout_height="wrap_content" android:indeterminate="true" />
+    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="16dp"
+        android:text="@string/opening" android:textAppearance="?attr/textAppearanceBodyMedium" />
+  </LinearLayout>
+
+  <LinearLayout android:id="@+id/top_bar" android:layout_width="match_parent" android:layout_height="wrap_content"
+      android:background="?attr/colorSurfaceContainer" android:elevation="3dp" android:orientation="vertical" android:clickable="true">
+    <com.google.android.material.appbar.MaterialToolbar
+        android:id="@+id/toolbar" android:layout_width="match_parent" android:layout_height="?attr/actionBarSize"
+        android:background="@android:color/transparent" app:titleTextAppearance="?attr/textAppearanceTitleMedium"
+        app:navigationIcon="@drawable/ic_back" app:navigationContentDescription="@string/back" />
+
+    <LinearLayout android:id="@+id/find_bar" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:orientation="vertical" android:visibility="gone">
+      <LinearLayout android:layout_width="match_parent" android:layout_height="?attr/actionBarSize"
+          android:gravity="center_vertical" android:orientation="horizontal" android:paddingStart="4dp" android:paddingEnd="4dp">
+        <Button android:id="@+id/find_close" style="?attr/materialIconButtonStyle" android:layout_width="48dp" android:layout_height="48dp"
+            android:contentDescription="@string/close_find" app:icon="@drawable/ic_back" />
+        <EditText android:id="@+id/find_text" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1"
+            android:background="@null" android:hint="@string/find_hint" android:imeOptions="actionSearch|flagNoExtractUi"
+            android:importantForAutofill="no" android:inputType="text|textNoSuggestions" android:paddingStart="8dp" android:paddingEnd="8dp"
+            android:textAppearance="?attr/textAppearanceBodyLarge" android:textColor="?attr/colorOnSurface" />
+        <Button android:id="@+id/find_previous" style="?attr/materialIconButtonStyle" android:layout_width="48dp" android:layout_height="48dp"
+            android:contentDescription="@string/previous_match" app:icon="@drawable/ic_up" />
+        <Button android:id="@+id/find_next" style="?attr/materialIconButtonStyle" android:layout_width="48dp" android:layout_height="48dp"
+            android:contentDescription="@string/next_match" app:icon="@drawable/ic_down" />
+      </LinearLayout>
+      <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+          android:gravity="center_vertical" android:orientation="horizontal" android:paddingStart="16dp" android:paddingEnd="16dp" android:paddingBottom="4dp">
+        <com.google.android.material.chip.Chip android:id="@+id/find_case" style="@style/Widget.Material3.Chip.Filter"
+            android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/match_case" />
+        <TextView android:id="@+id/find_status" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+            android:accessibilityLiveRegion="polite" android:gravity="end" android:textAppearance="?attr/textAppearanceBodyMedium"
+            android:textColor="?attr/colorOnSurfaceVariant" />
+      </LinearLayout>
+    </LinearLayout>
+  </LinearLayout>
+
+  <com.google.android.material.card.MaterialCardView
+      android:id="@+id/pill" android:layout_width="wrap_content" android:layout_height="56dp" android:layout_gravity="bottom|center_horizontal"
+      android:layout_marginBottom="12dp" android:visibility="gone"
+      app:cardBackgroundColor="?attr/colorSurfaceContainerHigh" app:cardCornerRadius="28dp" app:cardElevation="4dp" app:strokeWidth="0dp">
+    <LinearLayout android:layout_width="wrap_content" android:layout_height="match_parent" android:gravity="center_vertical"
+        android:orientation="horizontal" android:paddingStart="4dp" android:paddingEnd="8dp">
+      <Button android:id="@+id/show_pages" style="?attr/materialIconButtonStyle" android:layout_width="48dp" android:layout_height="48dp"
+          android:contentDescription="@string/pages_and_contents" app:icon="@drawable/ic_pages" />
+      <Button android:id="@+id/page_number" style="?attr/borderlessButtonStyle" android:layout_width="wrap_content" android:layout_height="48dp"
+          android:minWidth="72dp" android:textAppearance="?attr/textAppearanceTitleMedium" android:textColor="?attr/colorOnSurface" />
+    </LinearLayout>
+  </com.google.android.material.card.MaterialCardView>
+</androidx.coordinatorlayout.widget.CoordinatorLayout>

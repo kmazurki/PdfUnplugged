@@ -1,0 +1,36 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0-android</TargetFramework>
+    <SupportedOSPlatformVersion>26</SupportedOSPlatformVersion>
+    <OutputType>Exe</OutputType>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <AssemblyName>PdfUnplugged.Android</AssemblyName>
+    <!-- Not PdfUnplugged.Android: inside such a namespace "Android.Views" would mean something else. -->
+    <RootNamespace>PdfUnplugged.Mobile</RootNamespace>
+    <DefaultItemExcludes>$(DefaultItemExcludes);bin/**;obj/**</DefaultItemExcludes>
+
+    <!-- The id identifies the app for ever: it must not change once a version has been published. -->
+    <ApplicationId>io.github.kmazurki.pdfunplugged</ApplicationId>
+    <!-- One version for every platform, written only in PdfUnplugged.csproj: 1.2.3 is version code 10203. -->
+    <ApplicationDisplayVersion>$([System.Text.RegularExpressions.Regex]::Match($([System.IO.File]::ReadAllText('$(MSBuildThisFileDirectory)..\PdfUnplugged\PdfUnplugged.csproj')), '&lt;Version&gt;\s*(\d+\.\d+\.\d+)').Groups[1].Value)</ApplicationDisplayVersion>
+    <ApplicationVersion>$([MSBuild]::Add($([MSBuild]::Multiply($(ApplicationDisplayVersion.Split('.')[0]), 10000)), $([MSBuild]::Add($([MSBuild]::Multiply($(ApplicationDisplayVersion.Split('.')[1]), 100)), $(ApplicationDisplayVersion.Split('.')[2])))))</ApplicationVersion>
+
+    <AndroidPackageFormat>apk</AndroidPackageFormat>
+    <RuntimeIdentifiers Condition="'$(RuntimeIdentifier)' == '' and '$(Configuration)' == 'Release'">android-arm64</RuntimeIdentifiers>
+    <RuntimeIdentifiers Condition="'$(RuntimeIdentifier)' == '' and '$(Configuration)' != 'Release'">android-arm64;android-x64</RuntimeIdentifiers>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\PdfUnplugged.Core\PdfUnplugged.Core.csproj" />
+    <!-- The same PDFium build the desktop app uses. -->
+    <PackageReference Include="bblanchon.PDFium.Android" Version="157.0.8100" ExcludeAssets="build;buildTransitive" />
+    <!-- PDFiumCore brings the desktop binaries along; the Linux ones would be mistaken for Android's. -->
+    <PackageReference Include="bblanchon.PDFium.Linux" Version="157.0.8100" ExcludeAssets="all" />
+    <PackageReference Include="bblanchon.PDFium.macOS" Version="157.0.8100" ExcludeAssets="all" />
+    <PackageReference Include="bblanchon.PDFium.Win32" Version="157.0.8100" ExcludeAssets="all" />
+    <PackageReference Include="Xamarin.Google.Android.Material" Version="1.14.0.6" />
+  </ItemGroup>
+</Project>

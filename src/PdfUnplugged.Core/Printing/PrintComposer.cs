@@ -111,7 +111,8 @@ public static class PrintComposer
     /// each page is rendered, compressed (zlib) and written before the next, so memory holds a single page.
     /// Used where the job must travel as a file (CUPS) with grayscale / save-ink / print-as-image applied.
     /// </summary>
-    public static void RasterizeToFile(PdfDoc composed, string path, int dpi, bool grayscale, bool saveInk)
+    public static void RasterizeToFile(PdfDoc composed, string path, int dpi, bool grayscale, bool saveInk,
+        CancellationToken ct = default)
     {
         dpi = Math.Clamp(dpi, 36, 1200);
         var inv = System.Globalization.CultureInfo.InvariantCulture;
@@ -128,6 +129,7 @@ public static class PrintComposer
         int next = 3;
         for (int i = 0; i < composed.PageCount; i++)
         {
+            ct.ThrowIfCancellationRequested();
             var size = composed.PageSize(i);
             int w = Math.Max(1, (int)Math.Round(size.Width * dpi / 72f)), h = Math.Max(1, (int)Math.Round(size.Height * dpi / 72f));
             var img = composed.Render(i, w, h, grayscale, forPrint: true);

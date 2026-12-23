@@ -1,0 +1,15 @@
+<!-- The desktop icon (build/make_icons.py) as shapes: a page with an unplugged plug, inside the adaptive icon's safe zone. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+  <group android:translateX="24" android:translateY="24" android:scaleX="0.6" android:scaleY="0.6">
+    <path android:fillColor="#BEC2C6" android:pathData="M21,6 H64 L84,26 V89 a5,5 0 0 1 -5,5 H21 a5,5 0 0 1 -5,-5 V11 a5,5 0 0 1 5,-5 z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M22,8 H62 L82,28 V88 a4,4 0 0 1 -4,4 H22 a4,4 0 0 1 -4,-4 V12 a4,4 0 0 1 4,-4 z" />
+    <path android:fillColor="#EBEDEF" android:pathData="M64,9 V26 H81 z" />
+    <path android:fillColor="#CDD0D4" android:pathData="M27,18.2 h28 v3.6 h-28 z M27,27.2 h45 v3.6 h-45 z M27,36.2 h45 v3.6 h-45 z" />
+    <path android:strokeColor="#3C4043" android:strokeWidth="7" android:strokeLineCap="round" android:pathData="M5,72 H30" />
+    <path android:fillColor="#969696" android:pathData="M50,62.2 h11 v5.6 h-11 z M50,76.2 h11 v5.6 h-11 z" />
+    <path android:fillColor="#D93025" android:pathData="M33,58 h12 a5,5 0 0 1 5,5 v18 a5,5 0 0 1 -5,5 h-12 a5,5 0 0 1 -5,-5 v-18 a5,5 0 0 1 5,-5 z" />
+    <path android:fillColor="#3C4043" android:pathData="M76,56 h13 a6,6 0 0 1 6,6 v20 a6,6 0 0 1 -6,6 h-13 a6,6 0 0 1 -6,-6 v-20 a6,6 0 0 1 6,-6 z" />
+    <path android:fillColor="#1E1E1E" android:pathData="M70,62 h10 v6 h-10 z M70,76 h10 v6 h-10 z" />
+  </group>
+</vector>

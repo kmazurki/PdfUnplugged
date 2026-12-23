@@ -1,0 +1,7 @@
+<Project>
+  <!-- Optional: keeps thousands of intermediate files out of a cloud-synced working folder (build/package.py uses the same variable). -->
+  <PropertyGroup Condition="'$(PDFUNPLUGGED_BUILD_OUT)' != ''">
+    <BaseIntermediateOutputPath>$(PDFUNPLUGGED_BUILD_OUT)\android\obj\</BaseIntermediateOutputPath>
+    <BaseOutputPath>$(PDFUNPLUGGED_BUILD_OUT)\android\bin\</BaseOutputPath>
+  </PropertyGroup>
+</Project>

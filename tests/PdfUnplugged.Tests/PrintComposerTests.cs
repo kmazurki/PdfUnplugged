@@ -21,6 +21,15 @@ public class PrintComposerTests
     }
 
     [Fact]
+    public void RasterizeToFile_StopsWhenCancelled()
+    {
+        using var d = PdfDoc.Open(TestPdf.Create(3));
+        var path = Path.Combine(Path.GetTempPath(), $"pdfunplugged-cancel-{Guid.NewGuid():N}.pdf");
+        Assert.Throws<OperationCanceledException>(() =>
+            PrintComposer.RasterizeToFile(d, path, 72, false, false, new CancellationToken(canceled: true)));
+    }
+
+    [Fact]
     public void TurnPage_SwapsTheSize_TurnsClockwise_AndIsSaved()
     {
         using var d = PdfDoc.Open(TestPdf.CreateNoText()); // A4 with a blue square low on the left
