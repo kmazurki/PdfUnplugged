@@ -322,6 +322,19 @@ public sealed class PdfDoc : IDisposable
         }
     }
 
+    /// <summary>Turns a page clockwise by quarter turns, on top of any rotation it already has.</summary>
+    public void TurnPage(int index, int quarters)
+    {
+        if (quarters % 4 == 0) return;
+        lock (Gate)
+        {
+            var page = fpdfview.FPDF_LoadPage(Handle, index);
+            try { fpdf_edit.FPDFPageSetRotation(page, ((fpdf_edit.FPDFPageGetRotation(page) + quarters) % 4 + 4) % 4); }
+            finally { fpdfview.FPDF_ClosePage(page); }
+            RefreshSizes();
+        }
+    }
+
     // ---------------------------------------------------------------- saving
 
     [StructLayout(LayoutKind.Sequential)]

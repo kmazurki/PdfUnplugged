@@ -14,4 +14,8 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\PdfUnplugged.Core\PdfUnplugged.Core.csproj" />
   </ItemGroup>
+  <!-- The Android app's logic has no Android types: it is tested here, so tests need no Android workload. -->
+  <ItemGroup>
+    <Compile Include="..\..\src\PdfUnplugged.Android\Logic\*.cs" LinkBase="MobileLogic" />
+  </ItemGroup>
 </Project>

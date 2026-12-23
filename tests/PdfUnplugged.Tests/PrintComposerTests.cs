@@ -21,6 +21,21 @@ public class PrintComposerTests
     }
 
     [Fact]
+    public void TurnPage_SwapsTheSize_TurnsClockwise_AndIsSaved()
+    {
+        using var d = PdfDoc.Open(TestPdf.CreateNoText()); // A4 with a blue square low on the left
+        d.TurnPage(0, 1);
+        Assert.Equal(new System.Drawing.SizeF(842, 595), d.PageSize(0));
+        var path = Path.Combine(Path.GetTempPath(), $"pdfunplugged-turn-{Guid.NewGuid():N}.pdf");
+        d.SaveAs(path);
+        using var again = PdfDoc.Open(path);
+        Assert.Equal(new System.Drawing.SizeF(842, 595), again.PageSize(0));
+        var img = again.Render(0, 842, 595);
+        Assert.True(img.GetPixel(200, 200).B > 200 && img.GetPixel(200, 200).R < 50, "bottom left goes to top left");
+        Assert.Equal(255, img.GetPixel(200, 500).R);
+    }
+
+    [Fact]
     public void OneSheetPerPage_SameSizeAndText()
     {
         var (src, outDoc) = Compose(new PrintOptions());
